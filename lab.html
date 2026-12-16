@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MST algorithm lab</title>
+<meta name="claude:search" content="An interactive lab for minimum spanning trees. Step through Kruskal's, Prim's and Borůvka's algorithms side by side on the same network, each with its own play button, contrast them with Dijkstra's shortest-path tree, compare their total cost and the work each one did against simple star and daisy-chain layouts, test what happens when one cable is cut, and race the methods on large random networks. A classroom algorithm visualiser with editable network data, set in clean blue and orange line drawings.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Spectral:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceef6);--mute:light-dark(#555c6b,#a3a9bb);--panel:light-dark(#f1f3f8,#161829);--line:light-dark(#cfd4de,#2c2f45);--edge:light-dark(#c4c9d4,#3b3f5a);--blue:light-dark(#1d2bd8,#8d98ff);--orange:light-dark(#d9480f,#ff9c5e);--red:light-dark(#c92a2a,#ff7070)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(27px,3.2vw,38px)}h3{font-size:22px}
+.band{padding-block:clamp(22px,3.4vw,52px);padding-inline:max(4vw,16px)}.alt{background:var(--panel)}
+.wrap{max-width:1600px;margin-inline:auto}.nar{max-width:1240px}.mute{color:var(--mute)}.small{font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--mute)}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+button.pri{background:var(--blue);border-color:var(--blue);color:var(--bg)}button:disabled{opacity:.55;cursor:wait}
+select,input{min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+input[type=range]{padding:0;border:0;accent-color:var(--blue);width:9em}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:10px 40px;align-items:flex-end;justify-content:space-between}
+.lede{font-size:clamp(17px,1.5vw,20px);max-width:64ch;margin:.5em 0 0}
+.ctl{margin-top:22px}
+#n{width:6em}
+</style>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>MST algorithm lab</h1>
+    <p class="lede mute">Watch Kruskal, Prim and Borůvka build the cheapest network that reaches every town, one at a time or together. Then add Dijkstra, which answers a different question: the shortest route from the hub to each town.</p>
+   </div>
+   <p class="small mute">Keys: 1, 2, 3 or 4 steps one algorithm · right arrow steps all · space plays all · R resets</p>
+  </div>
+  <div class="row ctl">
+   <label class="f" for="preset">Network
+    <select id="preset">
+     <option value="text">Small example: 7 towns (same as the game)</option>
+     <option value="iimk">IIMK fibre routes (Google Maps estimate)</option>
+     <option value="iimkall">IIMK, any two buildings (Google Maps estimate)</option>
+     <option value="campus">Sample campus (11 buildings)</option>
+     <option value="random">Random network</option>
+     <option value="custom">Your own data</option>
+    </select>
+   </label>
+   <div class="row" id="rnd" hidden>
+    <label class="f" for="n">Nodes<input id="n" type="number" min="4" max="30" value="12"></label>
+    <button id="shuffle">New layout</button>
+   </div>
+   <label class="f" for="hub">Hub (Prim and Dijkstra start here)<select id="hub"></select></label>
+   <label class="f" for="view">Show
+    <select id="view">
+     <option value="mst">The three MST methods</option>
+     <option value="all">All four, with Dijkstra</option>
+     <option value="pd">Prim vs Dijkstra</option>
+     <option value="k">Kruskal only, large</option>
+     <option value="p">Prim only, large</option>
+     <option value="b">Borůvka only, large</option>
+     <option value="d">Dijkstra only, large</option>
+    </select>
+   </label>
+   <label class="f" for="speed">Play speed<input id="speed" type="range" min="1" max="10" value="5"></label>
+   <div class="row">
+    <button id="step">Step all</button>
+    <button id="play">Play all</button>
+    <button id="finish">Finish all</button>
+    <button id="reset">Reset all</button>
+   </div>
+  </div>
+ </div>
+</header>
+
+<style>
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.grid.one{grid-template-columns:minmax(0,1fr)}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.pc{display:flex;flex-wrap:wrap;gap:8px}.pc button{min-height:40px;padding:0 14px}
+.pane.dj{outline:2px dashed var(--orange);outline-offset:-2px}
+.pane{background:var(--panel);border-radius:16px;padding:16px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.pane h3 span{font:500 15px Inter,sans-serif;color:var(--mute);margin-left:8px}
+.rule{margin:0;font-size:15px;color:var(--mute);min-height:3em}
+.pane svg,.cutbox svg{width:100%;height:auto;display:block}
+.st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.st b{display:block;font-size:clamp(20px,1.9vw,28px);font-variant-numeric:tabular-nums;line-height:1.15}
+.st span{font-size:13px;color:var(--mute);line-height:1.2;display:block}
+.log{margin:0;font-size:15px;min-height:3.2em;border-top:1px solid var(--line);padding-top:8px}
+.key{margin:14px auto 0;font-size:14px}
+.e{stroke:var(--edge);stroke-width:4;stroke-linecap:round}
+.e.t{stroke:var(--blue);stroke-width:10}
+.e.r{stroke:var(--red);stroke-dasharray:12 12;stroke-width:4}
+.e.c{stroke:var(--orange);stroke-width:10}
+.e.b{stroke:var(--orange);stroke-width:8;stroke-dasharray:16 10}
+.e.x{stroke:var(--red);stroke-width:8;stroke-dasharray:4 12}
+.hit{stroke:transparent;stroke-width:34;cursor:pointer}
+.el{font:600 24px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:9px;text-anchor:middle;dominant-baseline:central}
+.el.t{fill:var(--blue)}.el.c,.el.b{fill:var(--orange)}.el.r,.el.x{fill:var(--red)}
+.nd{fill:var(--panel);stroke:var(--ink);stroke-width:4}
+.nd.in{fill:var(--blue);stroke:var(--blue)}.nd.x{fill:var(--red);stroke:var(--red)}
+.hr{fill:none;stroke:var(--orange);stroke-width:5}
+.nl{font:600 26px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:9px}
+</style>
+<section class="band" style="padding-top:0">
+ <div class="wrap grid" id="grid"></div>
+ <p class="wrap key mute" id="key"></p>
+</section>
+
+<style>
+.two{display:grid;gap:28px 56px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));align-items:start}
+.bars{display:grid;gap:12px;margin-top:14px}
+.bt{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-size:16px}
+.bt b{font-variant-numeric:tabular-nums}
+.tr{height:20px;border-radius:6px;background:var(--bg);margin-top:4px;overflow:hidden}
+.band:not(.alt) .tr{background:var(--panel)}
+.fl{height:100%;border-radius:6px;background:var(--blue)}
+.fl.g{background:var(--edge)}.fl.o{background:var(--orange)}
+.sub{font-size:clamp(17px,1.5vw,19px);margin:.6em 0 0}
+</style>
+<section class="band alt" id="compare">
+ <div class="wrap nar two">
+  <div>
+   <h2 id="cTitle">All three find the same network</h2>
+   <p class="sub" id="cSub"></p>
+   <label class="f" for="rate" style="margin-top:18px;max-width:22em">Cost per unit of length in ₹ (optional)
+    <input id="rate" type="number" min="0" step="any" placeholder="Your vendor quote per metre">
+   </label>
+  </div>
+  <div>
+   <h3>Total length of each design</h3>
+   <div class="bars" id="cBars"></div>
+   <h3 style="margin-top:26px">Links each method had to look at</h3>
+   <div class="bars" id="wBars"></div>
+   <p class="small mute" id="wNote"></p>
+  </div>
+ </div>
+</section>
+
+<style>
+.figs{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));margin:20px 0}
+.figs b{display:block;font:600 clamp(30px,3.4vw,44px)/1.05 Spectral,Georgia,serif;color:var(--blue)}
+.figs span{font-size:15px;color:var(--mute);display:block;margin-top:4px}
+.cutbox{background:var(--panel);border-radius:16px;padding:12px}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;margin-top:6px}
+.ck input{width:22px;height:22px;min-height:0;accent-color:var(--orange)}
+#cutOut{margin:10px 0 0;font-size:16px}
+</style>
+<section class="band" id="cut">
+ <div class="wrap nar two">
+  <div>
+   <h2 id="xTitle">What if one cable is cut?</h2>
+   <p class="sub mute">A spanning tree has exactly one route between any two buildings, so every link is a single point of failure. Real fibre networks add backup links to form rings, which is why BharatNet is converting its older linear routes into rings.</p>
+   <div class="figs" id="xFigs"></div>
+   <label class="f" for="cutSel">Cut a link (or tap a blue link in the drawing)<select id="cutSel"></select></label>
+   <label class="ck" for="showProt"><input type="checkbox" id="showProt"> Show the backup links that protect against any single cut</label>
+   <p id="cutOut"></p>
+  </div>
+  <div class="cutbox"><svg viewBox="0 0 1000 600" id="xSvg" role="img" aria-label="The minimum spanning tree with a link cut"></svg></div>
+ </div>
+</section>
+
+<section class="band alt" id="race">
+ <div class="wrap nar two">
+  <div>
+   <h2 id="rTitle">Which method is faster on a big network?</h2>
+   <p class="sub">Random networks with hundreds of buildings. Sparse means each building links only to its nearest few; dense means every pair can link. The textbook rule of thumb is Kruskal for sparse networks and Prim for dense ones. Test it.</p>
+   <div class="row" style="margin-top:18px">
+    <label class="f" for="rSize">Buildings
+     <select id="rSize"><option>200</option><option selected>500</option><option>1000</option><option value="2000">2000 (sparse only)</option></select>
+    </label>
+    <label class="f" for="rType">Network
+     <select id="rType"><option value="sparse">Sparse</option><option value="dense">Dense</option></select>
+    </label>
+    <button class="pri" id="rRun">Run the race</button>
+   </div>
+  </div>
+  <div><div class="bars" id="rBars"></div><p class="small mute" id="rNote"></p></div>
+ </div>
+</section>
+
+<style>
+textarea{width:100%;min-height:340px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+pre{background:var(--panel);border-radius:12px;padding:12px 14px;font-size:15px;overflow-x:auto}
+#err{min-height:1.5em}
+</style>
+<section class="band" id="data">
+ <div class="wrap nar two">
+  <div>
+   <h2>Load your own network</h2>
+   <p class="sub">Type or paste the buildings and possible cable routes from your campus plan, one per line, then press Load. Everything on this page updates.</p>
+   <pre>node, Data centre, 500, 300
+node, Library, 640, 190
+link, Data centre, Library, 160</pre>
+   <p class="small mute">The two numbers after a building's name only place its dot on screen (0 to 1000 across, 0 to 600 down). Leave them out and the dots are arranged in a circle. A link can name a building you did not list. Lengths can be metres, rupees or any other unit.</p>
+   <label class="f" for="unit">Unit shown after lengths<input id="unit" value="m" style="max-width:8em"></label>
+  </div>
+  <div>
+   <label class="f" for="ta">Network data</label>
+   <textarea id="ta" spellcheck="false"></textarea>
+   <div class="row" style="margin-top:10px"><button class="pri" id="load">Load this network</button><button id="copy">Copy data</button></div>
+   <p id="err" class="small"></p>
+  </div>
+ </div>
+</section>
+
+<footer class="band small mute" style="padding-top:0">
+ <div class="wrap nar">The sample campus is illustrative and is not IIMK's real layout. Prim's method was first published by Vojtěch Jarník in 1930, and both Kruskal (1956) and Prim (1957) cited Otakar Borůvka's 1926 work. Dijkstra's 1959 paper solved two problems: this one, and the shortest route between two places.</div>
+</footer>
+
+<script>
+{
+//ALGO-START
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function dsu(n){const p=Array.from({length:n},(_,i)=>i);const f=x=>{while(p[x]!==x){p[x]=p[p[x]];x=p[x]}return x};return{f,u(a,b){a=f(a);b=f(b);if(a===b)return false;p[a]=b;return true}}}
+function adjOf(g){const a=g.nodes.map(()=>[]);g.edges.forEach((e,i)=>{a[e.u].push(i);a[e.v].push(i)});return a}
+function cheaper(E,i,j){return j<0||E[i].w<E[j].w||(E[i].w===E[j].w&&i<j)}
+function kruskalEvents(g){const n=g.nodes.length,E=g.edges,ord=E.map((e,i)=>i).sort((a,b)=>E[a].w-E[b].w||a-b),d=dsu(n),ev=[];let c=0;for(const i of ord){if(c===n-1)break;const ok=d.u(E[i].u,E[i].v);if(ok)c++;ev.push({k:'check',e:i,ok})}return ev}
+function primEvents(g,s){const n=g.nodes.length,E=g.edges,adj=adjOf(g),inT=new Array(n).fill(false),ev=[];inT[s]=true;for(let k=1;k<n;k++){let best=-1;const fr=[];for(let v=0;v<n;v++){if(!inT[v])continue;for(const i of adj[v]){const o=E[i].u===v?E[i].v:E[i].u;if(inT[o])continue;fr.push(i);if(cheaper(E,i,best))best=i}}if(best<0)break;inT[E[best].u]=inT[E[best].v]=true;ev.push({k:'add',e:best,fr})}return ev}
+function boruvkaEvents(g){const n=g.nodes.length,E=g.edges,d=dsu(n),ev=[];let comps=n,round=0;while(comps>1){round++;const ch=new Map();for(let i=0;i<E.length;i++){const a=d.f(E[i].u),b=d.f(E[i].v);if(a===b)continue;for(const c of[a,b]){const cur=ch.has(c)?ch.get(c):-1;if(cheaper(E,i,cur))ch.set(c,i)}}if(!ch.size)break;const picks=[...new Set(ch.values())],added=[];ev.push({k:'pick',round,picks,checked:E.length,groups:comps});for(const i of picks)if(d.u(E[i].u,E[i].v)){added.push(i);comps--}ev.push({k:'merge',round,added,left:comps})}return ev}
+function mstOf(g){return kruskalEvents(g).filter(x=>x.ok).map(x=>x.e)}
+function sum(g,ids){return ids.reduce((a,i)=>a+g.edges[i].w,0)}
+function dijkstra(g,s){const n=g.nodes.length,adj=adjOf(g),d=new Array(n).fill(Infinity),done=new Array(n).fill(false);d[s]=0;for(let k=0;k<n;k++){let u=-1;for(let v=0;v<n;v++)if(!done[v]&&(u<0||d[v]<d[u]))u=v;if(u<0||d[u]===Infinity)break;done[u]=true;for(const i of adj[u]){const e=g.edges[i],o=e.u===u?e.v:e.u;if(d[u]+e.w<d[o])d[o]=d[u]+e.w}}return d}
+function dijkstraEvents(g,s){const n=g.nodes.length,E=g.edges,adj=adjOf(g),d=new Array(n).fill(Infinity),pe=new Array(n).fill(-1),done=new Array(n).fill(false),ev=[];d[s]=0;done[s]=true;const relax=u=>{for(const i of adj[u]){const o=E[i].u===u?E[i].v:E[i].u;if(!done[o]&&d[u]+E[i].w<d[o]){d[o]=d[u]+E[i].w;pe[o]=i}}};relax(s);for(let k=1;k<n;k++){let u=-1;for(let v=0;v<n;v++)if(!done[v]&&d[v]<Infinity&&(u<0||d[v]<d[u]))u=v;if(u<0)break;const fr=[];for(let v=0;v<n;v++){if(!done[v])continue;for(const i of adj[v]){const o=E[i].u===v?E[i].v:E[i].u;if(!done[o])fr.push(i)}}done[u]=true;ev.push({k:'settle',v:u,e:pe[u],d:d[u],fr});relax(u)}return ev}
+function sptOf(g,s){const ev=dijkstraEvents(g,s),d=new Array(g.nodes.length).fill(Infinity);d[s]=0;ev.forEach(x=>{d[x.v]=x.d});return{tree:ev.map(x=>x.e),d}}
+function treeDist(g,tree,s){const ta=treeAdj(g,tree),d=new Array(g.nodes.length).fill(Infinity);d[s]=0;const q=[s];while(q.length){const x=q.shift();for(const[y,i]of ta[x])if(d[y]===Infinity){d[y]=d[x]+g.edges[i].w;q.push(y)}}return d}
+function starCost(g,s){return dijkstra(g,s).reduce((a,b)=>a+b,0)}
+function chainCost(g,s){const n=g.nodes.length,seen=new Array(n).fill(false);let cur=s,tot=0;seen[s]=true;for(let k=1;k<n;k++){const d=dijkstra(g,cur);let nx=-1;for(let v=0;v<n;v++)if(!seen[v]&&(nx<0||d[v]<d[nx]))nx=v;tot+=d[nx];seen[nx]=true;cur=nx}return tot}
+function treeAdj(g,tree){const a=g.nodes.map(()=>[]);for(const i of tree){const e=g.edges[i];a[e.u].push([e.v,i]);a[e.v].push([e.u,i])}return a}
+function treePath(g,ta,a,b){const n=g.nodes.length,pe=new Array(n).fill(-2),pn=new Array(n).fill(-1);pe[a]=-1;const q=[a];while(q.length){const x=q.shift();if(x===b)break;for(const[y,i]of ta[x])if(pe[y]===-2){pe[y]=i;pn[y]=x;q.push(y)}}const out=[];let x=b;while(x!==a&&pe[x]>=0){out.push(pe[x]);x=pn[x]}return out}
+function sideOf(g,tree,cut,hub){const ta=treeAdj(g,tree.filter(i=>i!==cut)),n=g.nodes.length,s=new Array(n).fill(false),st=[hub];s[hub]=true;while(st.length){const x=st.pop();for(const[y]of ta[x])if(!s[y]){s[y]=true;st.push(y)}}return s.map(v=>!v)}
+function backupFor(g,tree,iso){const t=new Set(tree);let best=-1;g.edges.forEach((e,i)=>{if(t.has(i)||iso[e.u]===iso[e.v])return;if(cheaper(g.edges,i,best))best=i});return best}
+function protect(g,tree){const t=new Set(tree),ta=treeAdj(g,tree),non=g.edges.map((e,i)=>i).filter(i=>!t.has(i)),cov=non.map(i=>new Set(treePath(g,ta,g.edges[i].u,g.edges[i].v))),can=new Set();cov.forEach(s=>s.forEach(x=>can.add(x)));const bare=tree.filter(i=>!can.has(i)),need=new Set(tree.filter(i=>can.has(i))),chosen=[];let cost=0;while(need.size){let bk=-1,br=Infinity;cov.forEach((s,k)=>{let c=0;s.forEach(x=>{if(need.has(x))c++});if(c){const r=g.edges[non[k]].w/c;if(r<br){br=r;bk=k}}});if(bk<0)break;chosen.push(non[bk]);cost+=g.edges[non[bk]].w;cov[bk].forEach(x=>need.delete(x))}return{chosen,cost,bare}}
+function fromLists(unit,nodes,links,fw){const N=nodes.map(([name,x,y])=>({name,x,y}));const E=links.map(([u,v,w])=>({u,v,w:w!=null?w:Math.round(Math.hypot(N[u].x-N[v].x,N[u].y-N[v].y)*(fw?fw(u,v):1)/10)*10}));return{unit,nodes:N,edges:E}}
+function campus(){return fromLists('m',[['Data centre',500,300],['Academic',470,170],['Library',650,190],['Faculty',310,110],['MDC',860,110],['Admin',290,300],['Hostel A',680,410],['Hostel B',860,470],['Hostel C',540,520],['Mess',390,430],['Sports',170,500]],[[0,1],[0,2],[0,5],[0,9],[0,6],[0,8],[1,3],[1,2],[3,5],[2,4],[4,7],[2,6],[6,7],[6,8],[8,9],[9,10],[5,10],[5,9],[7,8],[3,4]],(u,v)=>(u===4||v===4||u===10||v===10)?1.25:1)}
+const IIMK_N=[["CC", 293, 286], ["FB-1", 494, 270], ["CR-A", 454, 183], ["FB-2", 373, 160], ["CR-B", 315, 114], ["FB-3", 215, 103], ["CR-C", 191, 74], ["Admin", 559, 330], ["Library", 487, 402], ["H-A", 280, 502], ["H-B", 244, 488], ["H-C", 173, 445], ["2BHK-D", 512, 520], ["2BHK-C", 536, 415], ["C-type", 733, 62], ["FD", 761, 297], ["F-type", 827, 261]],IIMK_R=[[0, 9, 155], [0, 15, 625], [0, 12, 315], [0, 14, 690], [0, 1, 135], [0, 3, 80], [0, 5, 130], [0, 7, 230], [9, 10, 30], [10, 11, 55], [15, 16, 180], [12, 13, 115], [1, 2, 65], [3, 4, 45], [5, 6, 45], [7, 8, 95], [11, 0, 130], [16, 0, 795], [13, 0, 240], [2, 0, 125], [4, 0, 100], [6, 0, 180], [8, 0, 165]],IIMK_A=[[0, 1, 135], [0, 2, 125], [0, 3, 80], [0, 4, 100], [0, 5, 130], [0, 6, 180], [0, 7, 230], [0, 8, 165], [0, 9, 155], [0, 10, 140], [0, 11, 130], [0, 12, 315], [0, 13, 240], [0, 14, 690], [0, 15, 625], [0, 16, 795], [1, 2, 65], [1, 3, 110], [1, 4, 150], [1, 5, 215], [1, 6, 260], [1, 7, 105], [1, 8, 95], [1, 9, 220], [1, 10, 225], [1, 11, 245], [1, 12, 250], [1, 13, 145], [1, 14, 565], [1, 15, 490], [1, 16, 660], [2, 3, 60], [2, 4, 95], [2, 5, 165], [2, 6, 205], [2, 7, 160], [2, 8, 155], [2, 9, 245], [2, 10, 245], [2, 11, 250], [2, 12, 315], [2, 13, 210], [2, 14, 565], [2, 15, 530], [2, 16, 695], [3, 4, 45], [3, 5, 110], [3, 6, 150], [3, 7, 210], [3, 8, 180], [3, 9, 225], [3, 10, 215], [3, 11, 210], [3, 12, 340], [3, 13, 245], [3, 14, 625], [3, 15, 590], [3, 16, 755], [4, 5, 70], [4, 6, 110], [4, 7, 255], [4, 8, 230], [4, 9, 255], [4, 10, 245], [4, 11, 225], [4, 12, 385], [4, 13, 290], [4, 14, 640], [4, 15, 625], [4, 16, 785], [5, 6, 45], [5, 7, 320], [5, 8, 285], [5, 9, 275], [5, 10, 260], [5, 11, 225], [5, 12, 440], [5, 13, 350], [5, 14, 695], [5, 15, 690], [5, 16, 850], [6, 7, 365], [6, 8, 330], [6, 9, 320], [6, 10, 300], [6, 11, 265], [6, 12, 485], [6, 13, 395], [6, 14, 710], [6, 15, 725], [6, 16, 885], [7, 8, 95], [7, 9, 265], [7, 10, 280], [7, 11, 315], [7, 12, 190], [7, 13, 75], [7, 14, 520], [7, 15, 400], [7, 16, 575], [8, 9, 165], [8, 10, 185], [8, 11, 225], [8, 12, 160], [8, 13, 70], [8, 14, 615], [8, 15, 485], [8, 16, 665], [9, 10, 30], [9, 11, 85], [9, 12, 240], [9, 13, 225], [9, 14, 780], [9, 15, 650], [9, 16, 830], [10, 11, 55], [10, 12, 265], [10, 13, 245], [10, 14, 790], [10, 15, 670], [10, 16, 850], [11, 12, 320], [11, 13, 290], [11, 14, 810], [11, 15, 710], [11, 16, 890], [12, 13, 115], [12, 14, 670], [12, 15, 460], [12, 16, 640], [13, 14, 585], [13, 15, 425], [13, 16, 605], [14, 15, 325], [14, 16, 330], [15, 16, 180]];
+function iimk(all){return fromLists('m',IIMK_N,all?IIMK_A:IIMK_R)}
+function textbook(){return fromLists('',[['A',140,120],['B',430,90],['C',760,120],['D',230,330],['E',560,320],['F',330,530],['G',760,500]],[[0,1,7],[0,3,5],[1,2,8],[1,3,9],[1,4,7],[2,4,5],[3,4,15],[3,5,6],[4,5,8],[4,6,9],[5,6,11]])}
+function randomGraph(n,seed){const R=rng(seed),N=[];let tries=0;const gap=n>18?95:130;while(N.length<n&&tries<6000){tries++;const x=70+R()*860,y=60+R()*480;if(N.every(p=>Math.hypot(p.x-x,p.y-y)>gap)){const k=N.length;N.push({name:String.fromCharCode(65+k%26)+(k>=26?'2':''),x:Math.round(x),y:Math.round(y)})}}const m=N.length,seen=new Set(),E=[],dist=(a,b)=>Math.hypot(N[a].x-N[b].x,N[a].y-N[b].y),add=(a,b)=>{if(a>b)[a,b]=[b,a];const key=a*m+b;if(a===b||seen.has(key))return;seen.add(key);E.push({u:a,v:b,w:Math.round(dist(a,b))})};for(let i=0;i<m;i++)N.map((p,j)=>[dist(i,j),j]).filter(d=>d[1]!==i).sort((a,b)=>a[0]-b[0]).slice(0,3).forEach(d=>add(i,d[1]));const d=dsu(m);E.forEach(e=>d.u(e.u,e.v));for(;;){let best=null;for(let i=0;i<m;i++)for(let j=i+1;j<m;j++)if(d.f(i)!==d.f(j)){const dd=dist(i,j);if(!best||dd<best[0])best=[dd,i,j]}if(!best)break;add(best[1],best[2]);d.u(best[1],best[2])}return{unit:'m',nodes:N,edges:E}}
+function parseData(t,unit){const N=[],ix=new Map(),E=[],warn=[];const node=(name,x,y)=>{const k=name.toLowerCase();if(ix.has(k)){const p=N[ix.get(k)];if(x!=null){p.x=x;p.y=y}return ix.get(k)}ix.set(k,N.length);N.push({name,x,y});return N.length-1};t.split(/\r?\n/).forEach((ln,li)=>{ln=ln.trim();if(!ln||ln[0]==='#')return;const p=ln.split(',').map(s=>s.trim()),ty=p[0].toLowerCase();if(ty==='node'){if(!p[1]){warn.push(`line ${li+1} has a building with no name`);return}const x=parseFloat(p[2]),y=parseFloat(p[3]),ok=isFinite(x)&&isFinite(y);node(p[1],ok?x:null,ok?y:null)}else if(ty==='link'){const w=parseFloat(p[3]);if(!p[1]||!p[2]||!isFinite(w)){warn.push(`line ${li+1} needs two names and a length`);return}const a=node(p[1]),b=node(p[2]);if(a===b){warn.push(`line ${li+1} joins a building to itself`);return}E.push({u:a,v:b,w})}else warn.push(`line ${li+1} does not start with node or link`)});const miss=N.filter(p=>p.x==null);miss.forEach((p,k)=>{const a=2*Math.PI*k/miss.length-Math.PI/2;p.x=Math.round(500+400*Math.cos(a));p.y=Math.round(300+230*Math.sin(a))});N.forEach(p=>{p.x=Math.min(980,Math.max(20,p.x));p.y=Math.min(580,Math.max(20,p.y))});return{g:{unit,nodes:N,edges:E},warn}}
+function serial(g){return['# Buildings: name, x, y',...g.nodes.map(p=>`node, ${p.name}, ${Math.round(p.x)}, ${Math.round(p.y)}`),'','# Possible links: from, to, length',...g.edges.map(e=>`link, ${g.nodes[e.u].name}, ${g.nodes[e.v].name}, ${e.w}`)].join('\n')}
+function genBig(n,dense,seed){const R=rng(seed),x=new Float64Array(n),y=new Float64Array(n);for(let i=0;i<n;i++){x[i]=R();y[i]=R()}const d=(i,j)=>Math.hypot(x[i]-x[j],y[i]-y[j]);if(dense){const m=n*(n-1)/2,U=new Int32Array(m),V=new Int32Array(m),W=new Float64Array(m);let k=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){U[k]=i;V[k]=j;W[k]=d(i,j);k++}return{n,m,U,V,W}}const U=[],V=[],W=[],seen=new Set(),add=(i,j)=>{if(i>j)[i,j]=[j,i];const key=i*n+j;if(i===j||seen.has(key))return;seen.add(key);U.push(i);V.push(j);W.push(d(i,j))};for(let i=0;i<n;i++){const best=[];for(let j=0;j<n;j++){if(j===i)continue;const dj=d(i,j);if(best.length<4||dj<best[best.length-1][0]){best.push([dj,j]);best.sort((a,b)=>a[0]-b[0]);if(best.length>4)best.pop()}}best.forEach(b=>add(i,b[1]))}const ord=Array.from({length:n},(_,i)=>i).sort((a,b)=>x[a]-x[b]);for(let k=1;k<n;k++)add(ord[k-1],ord[k]);return{n,m:U.length,U:Int32Array.from(U),V:Int32Array.from(V),W:Float64Array.from(W)}}
+function raceK(B){const t0=performance.now();let ops=0;const idx=Array.from({length:B.m},(_,i)=>i);idx.sort((a,b)=>{ops++;return B.W[a]-B.W[b]});const p=Int32Array.from({length:B.n},(_,i)=>i),f=x=>{while(p[x]!==x){ops++;p[x]=p[p[x]];x=p[x]}return x};let tot=0,c=0;for(const i of idx){ops++;const a=f(B.U[i]),b=f(B.V[i]);if(a!==b){p[a]=b;tot+=B.W[i];if(++c===B.n-1)break}}return{ops,ms:performance.now()-t0,tot}}
+function raceP(B){const t0=performance.now();let ops=0;const n=B.n,st=new Int32Array(n+1);for(let i=0;i<B.m;i++){st[B.U[i]+1]++;st[B.V[i]+1]++}for(let i=0;i<n;i++)st[i+1]+=st[i];const nb=new Int32Array(2*B.m),nw=new Float64Array(2*B.m),pos=st.slice(0,n);for(let i=0;i<B.m;i++){const a=B.U[i],b=B.V[i];nb[pos[a]]=b;nw[pos[a]++]=B.W[i];nb[pos[b]]=a;nw[pos[b]++]=B.W[i]}const key=new Float64Array(n).fill(Infinity),inT=new Uint8Array(n);key[0]=0;let tot=0;for(let k=0;k<n;k++){let u=-1,bk=Infinity;for(let v=0;v<n;v++){ops++;if(!inT[v]&&key[v]<bk){bk=key[v];u=v}}if(u<0)break;inT[u]=1;tot+=bk;for(let j=st[u];j<st[u+1];j++){ops++;const v=nb[j];if(!inT[v]&&nw[j]<key[v])key[v]=nw[j]}}return{ops,ms:performance.now()-t0,tot}}
+function raceB(B){const t0=performance.now();let ops=0;const n=B.n,p=Int32Array.from({length:n},(_,i)=>i),f=x=>{while(p[x]!==x){ops++;p[x]=p[p[x]];x=p[x]}return x},ch=new Int32Array(n);let comps=n,tot=0;while(comps>1){ch.fill(-1);for(let i=0;i<B.m;i++){ops++;const a=f(B.U[i]),b=f(B.V[i]);if(a===b)continue;const w=B.W[i];if(ch[a]<0||w<B.W[ch[a]]||(w===B.W[ch[a]]&&i<ch[a]))ch[a]=i;if(ch[b]<0||w<B.W[ch[b]]||(w===B.W[ch[b]]&&i<ch[b]))ch[b]=i}let any=false;for(let c=0;c<n;c++){const i=ch[c];if(i<0)continue;const a=f(B.U[i]),b=f(B.V[i]);if(a!==b){p[a]=b;tot+=B.W[i];comps--;any=true}}if(!any)break}return{ops,ms:performance.now()-t0,tot}}
+//ALGO-END
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=x=>(Math.round(x*10)/10).toLocaleString('en-IN');
+const big=x=>x>=1e6?(x/1e6).toFixed(1)+' million':x>=1e4?Math.round(x/1e3).toLocaleString('en-IN')+' thousand':x.toLocaleString('en-IN');
+const ALG=[
+ {id:'k',name:'Kruskal',yr:'1956',rule:'Sort every link by cost. Take the cheapest one left, but skip it if it would close a loop.'},
+ {id:'p',name:'Prim',yr:'1957, first found by Jarník in 1930',rule:'Start at the hub. Each step, add the cheapest single link that reaches a {W} not yet connected.'},
+ {id:'b',name:'Borůvka',yr:'1926',rule:'Every connected group grabs its cheapest link to the outside, all at once. Repeat until one group is left.'},
+ {id:'d',name:'Dijkstra',yr:'1959 · shortest routes, not an MST',rule:'Start at the hub. Each step, connect the {W} with the shortest total route from the hub. Numbers by the {W}s are route lengths.'}];
+const VIEWS={mst:'kpb',all:'kpbd',pd:'pd',k:'k',p:'p',b:'b',d:'d'};
+let G,hub=0,P=[],seed=11,TREE=[],cutE=-1,PROT={chosen:[],cost:0,bare:[]};
+const U=()=>G.unit?' '+G.unit:'';
+const nm=v=>esc(G.nodes[v].name);
+const lab=i=>{const e=G.edges[i];return `${nm(e.u)} to ${nm(e.v)} (${nf(e.w)}${esc(U())})`};
+const rate=()=>{const r=parseFloat($('rate').value);return isFinite(r)&&r>0?r:0};
+const val=x=>{let s=nf(x)+esc(U());const r=rate();if(r)s+=` · ₹${Math.round(x*r).toLocaleString('en-IN')}`;return s};
+const PRI={'':0,r:1,t:2,c:3,b:3,x:4};
+const delay=()=>1700-150*+$('speed').value;
+const W=()=>/iimk|campus|custom/.test($('preset').value)?'building':'town';
+const vis=()=>ALG.map((a,i)=>VIEWS[$('view').value].includes(a.id)?i:-1).filter(i=>i>=0);
+
+function draw(svg,ec,nc,opt){const E=G.edges,N=G.nodes,ord=E.map((e,i)=>i).sort((a,b)=>PRI[ec(a)]-PRI[ec(b)]),showL=E.length<=60;let s='';
+ for(const i of ord){const e=E[i],a=N[e.u],b=N[e.v];s+=`<line class="e ${ec(i)}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`}
+ if(showL)for(const i of ord){const e=E[i],a=N[e.u],b=N[e.v];s+=`<text class="el ${ec(i)}" x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2}">${nf(e.w)}</text>`}
+ N.forEach((p,v)=>{if(opt.hub===v)s+=`<circle class="hr" cx="${p.x}" cy="${p.y}" r="24"/>`;s+=`<circle class="nd ${nc(v)}" cx="${p.x}" cy="${p.y}" r="14"/>`;const anc=p.x>880?'end':p.x<120?'start':'middle',lx=p.x>880?p.x+14:p.x<120?p.x-14:p.x,ly=p.y<70?p.y+50:p.y-28;s+=`<text class="nl" text-anchor="${anc}" x="${lx}" y="${ly}">${esc(opt.nlab?opt.nlab(v):p.name)}</text>`});
+ if(opt.hit)for(const i of ord){if(!opt.hit(i))continue;const e=E[i],a=N[e.u],b=N[e.v];s+=`<line class="hit" data-e="${i}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"><title>Cut ${lab(i)}</title></line>`}
+ const xs=N.map(p=>p.x),ys=N.map(p=>p.y),x0=Math.max(0,Math.min(...xs)-100),x1=Math.min(1000,Math.max(...xs)+100),y0=Math.max(0,Math.min(...ys)-64),y1=Math.min(600,Math.max(...ys)+40);
+ svg.setAttribute('viewBox',`${x0} ${y0} ${x1-x0} ${y1-y0}`);svg.innerHTML=s}
+
+$('grid').innerHTML=ALG.map(a=>`<article class="pane${a.id==='d'?' dj':''}" id="pane-${a.id}"><h3>${a.name}<span>${a.yr}</span></h3><p class="rule" id="${a.id}-rule"></p><div class="pc"><button class="pri" id="${a.id}-play">Play ${a.name}</button><button id="${a.id}-step">Step</button><button id="${a.id}-reset">Reset</button></div><svg viewBox="0 0 1000 600" id="svg-${a.id}" role="img" aria-label="${a.name} building its tree"></svg><div class="st"><div><b id="${a.id}-cost">0</b><span>${a.id==='d'?'Cable so far':'Total so far'}</span></div><div><b id="${a.id}-add">0</b><span>Links built</span></div><div><b id="${a.id}-chk">0</b><span>Links looked at</span></div><div><b id="${a.id}-rej">0</b><span>${a.id==='d'?'Longest route from hub':'Loops skipped'}</span></div></div><p class="log" id="${a.id}-log"></p></article>`).join('');
+
+function render(p){const id=p.a.id,cur=new Set(p.cur),root=id==='p'||id==='d',inN=new Set(root?[hub]:[]);p.st.forEach((s,i)=>{if(s===1){inN.add(G.edges[i].u);inN.add(G.edges[i].v)}});
+ draw($('svg-'+id),i=>cur.has(i)?'c':p.st[i]===1?'t':p.st[i]===2?'r':'',v=>inN.has(v)?'in':'',{hub:root?hub:-1,nlab:id==='d'?(v=>p.dist[v]!=null&&v!==hub?`${G.nodes[v].name} · ${nf(p.dist[v])}`:G.nodes[v].name):null});
+ $(id+'-cost').textContent=nf(p.cost);$(id+'-add').textContent=`${p.add}/${G.nodes.length-1}`;$(id+'-chk').textContent=p.chk;$(id+'-rej').textContent=id==='d'?nf(p.far):p.rej;$(id+'-log').innerHTML=p.log}
+
+function mk(a){const n=G.nodes.length,ev=a.id==='k'?kruskalEvents(G):a.id==='p'?primEvents(G,hub):a.id==='b'?boruvkaEvents(G):dijkstraEvents(G,hub);
+ return{a,ev,i:0,st:new Int8Array(G.edges.length),cur:[],cost:0,add:0,chk:0,rej:0,far:0,dist:new Array(n).fill(null),timer:null,
+  log:a.id==='k'?`Ready. First, sort all ${G.edges.length} links from cheapest to most expensive.`:a.id==='p'?`Ready. Start at the hub, ${nm(hub)}.`:a.id==='b'?`Ready. Each of the ${n} ${W()}s starts as its own group.`:`Ready. Start at the hub, ${nm(hub)}, route length 0.`}}
+
+function label(i){const p=P[i];if(p)$(p.a.id+'-play').textContent=p.timer?'Pause':(p.i>0&&p.i>=p.ev.length?'Replay ':'Play ')+(p.timer?'':p.a.name)}
+function syncAll(){ALG.forEach((a,i)=>label(i));$('play').textContent=vis().some(i=>P[i]&&P[i].timer)?'Pause all':'Play all'}
+function stopP(i){const p=P[i];if(!p)return;clearInterval(p.timer);p.timer=null}
+function stepP(i){const p=P[i];if(p.i<p.ev.length){apply(p);render(p)}if(p.i>=p.ev.length)stopP(i);syncAll()}
+function playP(i){if(P[i].timer){stopP(i);syncAll();return}if(P[i].i>=P[i].ev.length){P[i]=mk(ALG[i]);render(P[i])}const q=P[i];stepP(i);if(q.i<q.ev.length)q.timer=setInterval(()=>stepP(i),delay());syncAll()}
+function resetP(i){stopP(i);P[i]=mk(ALG[i]);render(P[i]);syncAll()}
+function reset(){P.forEach((p,i)=>stopP(i));P=ALG.map(mk);P.forEach(render);syncAll()}
+
+function apply(p){const ev=p.ev[p.i++],E=G.edges;p.cur=[];
+ if(ev.k==='check'){p.chk++;if(ev.ok){p.st[ev.e]=1;p.cost+=E[ev.e].w;p.add++;p.log=`Next cheapest: ${lab(ev.e)}. No loop, so build it.`}else{p.st[ev.e]=2;p.rej++;p.log=`Next cheapest: ${lab(ev.e)}. Both ends are already connected, so it would close a loop. Skip it.`}}
+ else if(ev.k==='add'){p.chk+=ev.fr.length;p.cur=ev.fr.filter(i=>i!==ev.e);p.st[ev.e]=1;p.cost+=E[ev.e].w;p.add++;p.log=`Compared ${ev.fr.length} link${ev.fr.length>1?'s':''} leaving the connected group. Cheapest: ${lab(ev.e)}. Build it.`}
+ else if(ev.k==='settle'){p.chk+=ev.fr.length;p.cur=ev.fr.filter(i=>i!==ev.e);p.st[ev.e]=1;p.cost+=E[ev.e].w;p.add++;p.dist[ev.v]=ev.d;p.far=Math.max(p.far,ev.d);p.log=`Compared the routes over ${ev.fr.length} link${ev.fr.length>1?'s':''} leaving the reached group. Shortest: ${nm(ev.v)}, ${nf(ev.d)}${esc(U())} from ${nm(hub)}, arriving by ${lab(ev.e)}. Build it.`}
+ else if(ev.k==='pick'){p.chk+=ev.checked;p.cur=ev.picks;p.log=`Round ${ev.round}: each of the ${ev.groups} groups finds its cheapest link to the outside. ${ev.picks.length} different links picked.`}
+ else{ev.added.forEach(i=>{p.st[i]=1;p.cost+=E[i].w;p.add++});p.log=`Round ${ev.round}: built ${ev.added.length} link${ev.added.length>1?'s':''} at once. ${ev.left} group${ev.left>1?'s':''} left.`}
+ if(p.i===p.ev.length){p.cur=[];const T=sum(G,TREE);p.log+=p.a.id==='d'?` <b>Done: every ${W()} is on its shortest route from ${nm(hub)}. The tree uses ${val(p.cost)} of cable${p.cost>T+1e-9?`, ${Math.round((p.cost-T)/Math.abs(T)*100)}% more than the minimum spanning tree`:', the same as the minimum spanning tree'}.</b>`:` <b>Done: total ${val(p.cost)}.</b>`}}
+
+function step(){vis().forEach(i=>{stopP(i);stepP(i)})}
+function play(){const v=vis();if(v.some(i=>P[i].timer)){v.forEach(stopP);syncAll();return}v.forEach(i=>playP(i))}
+function finish(){vis().forEach(i=>{stopP(i);const p=P[i];while(p.i<p.ev.length)apply(p);render(p)});syncAll()}
+
+function compare(){const T=sum(G,TREE),ch=chainCost(G,hub),sr=starCost(G,hub),hn=nm(hub),S=sptOf(G,hub),St=sum(G,S.tree),dm=treeDist(G,TREE,hub),oth=G.nodes.map((q,v)=>v).filter(v=>v!==hub),avg=a=>oth.reduce((x,v)=>x+a[v],0)/oth.length,mxd=a=>Math.max(...oth.map(v=>a[v])),more=x=>x>T+1e-9?`${Math.round((x-T)/Math.abs(T)*100)}% more`:'the same';
+ $('cTitle').innerHTML=`The three MST methods find the same network: ${val(T)}`;
+ $('cSub').innerHTML=`A daisy chain from ${hn}, always running to the nearest ${W()} not yet connected, needs ${val(ch)}, ${more(ch)}. A star of separate cables from ${hn} to every ${W()} needs ${val(sr)}, ${more(sr)}. <b>Dijkstra's shortest-route tree</b> needs ${val(St)}, ${more(St)}, but it shortens the average route from ${hn} from ${nf(avg(dm))}${esc(U())} on the minimum spanning tree to ${nf(avg(S.d))}${esc(U())}, and the longest from ${nf(mxd(dm))} to ${nf(mxd(S.d))}.`;
+ const rows=[['Kruskal',T,''],['Prim',T,''],['Borůvka',T,''],['Dijkstra (shortest-route tree)',St,'o'],['Daisy chain from hub',ch,'g'],['Star from hub',sr,'g']],mx=Math.max(...rows.map(r=>r[1]));
+ $('cBars').innerHTML=rows.map(([l,v,c])=>`<div><div class="bt"><span>${l}</span><b>${val(v)}</b></div><div class="tr"><div class="fl ${c}" style="width:${Math.max(2,v/mx*100)}%"></div></div></div>`).join('');
+ const wk=[['Kruskal',P[0].ev.length],['Prim',P[1].ev.reduce((a,e)=>a+e.fr.length,0)],['Borůvka',P[2].ev.reduce((a,e)=>a+(e.checked||0),0)],['Dijkstra',P[3].ev.reduce((a,e)=>a+e.fr.length,0)]],wm=Math.max(...wk.map(r=>r[1]));
+ $('wBars').innerHTML=wk.map(([l,v])=>`<div><div class="bt"><span>${l}</span><b>${v} links</b></div><div class="tr"><div class="fl o" style="width:${Math.max(2,v/wm*100)}%"></div></div></div>`).join('');
+ $('wNote').textContent=`Kruskal also had to sort all ${G.edges.length} links before it started. Borůvka scans every link once per round. On a network this small the gaps are small; the race further down shows what happens at scale.`}
+
+function cutStats(){const n=G.nodes.length,T=sum(G,TREE);let worst=-1,wi=-1,tot=0;TREE.forEach(i=>{const k=sideOf(G,TREE,i,hub).filter(Boolean).length;tot+=k;if(k>worst){worst=k;wi=i}});PROT=protect(G,TREE);
+ $('xTitle').textContent=TREE.length?`One cut can isolate ${worst} of ${n} buildings`:'What if one cable is cut?';
+ const f=[[worst,`buildings lose ${G.nodes[hub].name} if ${G.nodes[G.edges[wi].u].name} to ${G.nodes[G.edges[wi].v].name} is cut, the worst single link`],[nf(tot/TREE.length),'buildings isolated by an average single cut']];
+ if(PROT.chosen.length)f.push([`+${Math.round(PROT.cost/Math.abs(T)*100)}%`,`more cable (${nf(PROT.cost)}${U()}) makes the network survive any single cut${PROT.bare.length?`, except ${PROT.bare.length} link${PROT.bare.length>1?'s':''} with no other route`:''}. Greedy estimate.`]);
+ else f.push(['None','of the tree links has a spare route in this network, so no backup is possible without new routes.']);
+ $('xFigs').innerHTML=f.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}
+
+function fillCutSel(){const s=$('cutSel');s.innerHTML='<option value="-1">Pick a link to cut</option>'+TREE.map(i=>`<option value="${i}">${lab(i)}</option>`).join('');s.value=cutE}
+
+function drawCut(){const iso=cutE>=0?sideOf(G,TREE,cutE,hub):null,bk=iso?backupFor(G,TREE,iso):-1,t=new Set(TREE),pr=new Set($('showProt').checked?PROT.chosen:[]);
+ draw($('xSvg'),i=>i===cutE?'x':i===bk||pr.has(i)?'b':t.has(i)?'t':'',v=>iso&&iso[v]?'x':'in',{hub,hit:i=>t.has(i)});
+ let s;
+ if(!iso)s=$('showProt').checked?`Orange dashed links are the backup routes from the estimate above.`:'Pick a link to see which buildings lose their connection to the hub.';
+ else{const names=G.nodes.map((p,v)=>iso[v]?esc(p.name):null).filter(Boolean),k=names.length;
+  s=`Cutting <b>${lab(cutE)}</b> isolates ${k} building${k>1?'s':''} from ${nm(hub)}: ${names.join(', ')}.`;
+  s+=bk>=0?` The cheapest repair route is ${lab(bk)}, which would add ${Math.round(G.edges[bk].w/Math.abs(sum(G,TREE))*100)}% to the tree's length.`:' No other route reaches them, so this link is a single point of failure whatever you spend.'}
+ $('cutOut').innerHTML=s}
+
+function keyNote(){$('key').innerHTML=`Blue links are built. Orange links are being compared. Red dashed links were skipped because they would close a loop. The orange ring marks the hub.${$('preset').value==='campus'?' <b>Sample campus distances are illustrative.</b> Load your estate office data at the bottom of the page.':$('preset').value.startsWith('iimk')?' <b>IIMK positions are from Google Maps where the building is named there, otherwise placed from the nearest named pins; lengths are 1.3 × straight-line distance.</b> Drawn as a schematic: real directions from the computer centre, crowded centre spread out. North points right.':''}`}
+
+function refresh(){ALG.forEach(a=>{$(a.id+'-rule').textContent=a.rule.replace(/\{W\}/g,W())});TREE=mstOf(G);cutE=-1;reset();compare();cutStats();fillCutSel();drawCut();keyNote()}
+function setGraph(g){G=g;const hi=G.nodes.findIndex(p=>/data|hub|server|^CC$/i.test(p.name));hub=hi>=0?hi:0;$('hub').innerHTML=G.nodes.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');$('hub').value=hub;$('unit').value=G.unit;$('ta').value=serial(G);refresh()}
+function loadPreset(){const v=$('preset').value;$('rnd').hidden=v!=='random';if(v==='iimk')setGraph(iimk(false));else if(v==='iimkall')setGraph(iimk(true));else if(v==='campus')setGraph(campus());else if(v==='text')setGraph(textbook());else if(v==='random')setGraph(randomGraph(Math.max(4,Math.min(30,+$('n').value||12)),seed));else{keyNote();$('data').scrollIntoView({behavior:'smooth'});$('ta').focus({preventScroll:true})}}
+
+async function race(){const btn=$('rRun');btn.disabled=true;const want=+$('rSize').value,dense=$('rType').value==='dense',n=dense?Math.min(want,1000):want;
+ $('rBars').innerHTML='<p>Building the network and running all three methods…</p>';await new Promise(r=>setTimeout(r,40));
+ const B=genBig(n,dense,4242),R=[['Kruskal',raceK(B)],['Prim',raceP(B)],['Borůvka',raceB(B)]],mx=Math.max(...R.map(r=>r[1].ops)),lo=R.reduce((a,b)=>b[1].ops<a[1].ops?b:a),hi=R.reduce((a,b)=>b[1].ops>a[1].ops?b:a),same=R.every(r=>Math.abs(r[1].tot-R[0][1].tot)<1e-6*Math.max(1,R[0][1].tot));
+ $('rTitle').textContent=`${lo[0]} did the least work on this ${dense?'dense':'sparse'} network`;
+ $('rBars').innerHTML=R.map(([l,r])=>`<div><div class="bt"><span>${l}</span><b>${big(r.ops)} steps · ${r.ms<1?'under 1':Math.round(r.ms)} ms</b></div><div class="tr"><div class="fl o" style="width:${Math.max(1,r.ops/mx*100)}%"></div></div></div>`).join('');
+ $('rNote').textContent=`${n.toLocaleString('en-IN')} buildings and ${B.m.toLocaleString('en-IN')} possible links. ${hi[0]} did ${(hi[1].ops/lo[1].ops).toFixed(1)} times as much work as ${lo[0]}. ${same?'All three found exactly the same total length.':'The totals differed, which should not happen.'} Steps count the comparisons and lookups inside each method. Prim here is the simple version taught in OR courses, which rescans every building at each step. Times depend on your device.${dense&&want>1000?' Dense networks are capped at 1,000 buildings (about 5 lakh links).':''}`;
+ btn.disabled=false}
+
+$('preset').onchange=loadPreset;
+$('n').onchange=()=>{if($('preset').value==='random')loadPreset()};
+$('shuffle').onclick=()=>{seed++;loadPreset()};
+$('hub').onchange=()=>{hub=+$('hub').value;refresh()};
+function applyView(){const v=VIEWS[$('view').value];ALG.forEach(a=>{$('pane-'+a.id).hidden=!v.includes(a.id)});$('grid').classList.toggle('one',v.length===1);$('grid').classList.toggle('two',v.length===2);syncAll()}
+$('view').onchange=applyView;
+ALG.forEach((a,i)=>{$(a.id+'-play').onclick=()=>playP(i);$(a.id+'-step').onclick=()=>{stopP(i);stepP(i)};$(a.id+'-reset').onclick=()=>resetP(i)});
+$('step').onclick=step;
+$('play').onclick=play;
+$('finish').onclick=finish;
+$('reset').onclick=reset;
+$('speed').oninput=()=>{P.forEach((p,i)=>{if(p.timer){clearInterval(p.timer);p.timer=setInterval(()=>stepP(i),delay())}})};
+$('rate').oninput=()=>{compare();cutStats();P.forEach(render);drawCut()};
+$('cutSel').onchange=()=>{cutE=+$('cutSel').value;drawCut()};
+$('showProt').onchange=drawCut;
+$('xSvg').addEventListener('click',e=>{const h=e.target.closest('.hit');if(!h)return;cutE=+h.dataset.e;$('cutSel').value=cutE;drawCut()});
+$('rRun').onclick=race;
+$('load').onclick=()=>{const {g,warn}=parseData($('ta').value,$('unit').value.trim()),err=$('err');
+ if(g.nodes.length<2||!g.edges.length){err.textContent='Add at least two buildings and one link.';return}
+ if(mstOf(g).length<g.nodes.length-1){const d=dsu(g.nodes.length);g.edges.forEach(e=>d.u(e.u,e.v));const r=d.f(0),out=g.nodes.filter((p,i)=>d.f(i)!==r).map(p=>p.name);err.textContent=`These buildings have no route to ${g.nodes[0].name}: ${out.slice(0,8).join(', ')}${out.length>8?' and more':''}. Add a link for each.`;return}
+ $('preset').value='custom';$('rnd').hidden=true;setGraph(g);
+ err.textContent=warn.length?`Loaded. Skipped ${warn.length} line${warn.length>1?'s':''}: ${warn.slice(0,3).join('; ')}.`:'Loaded. Everything above now uses your network.'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('ta').value);$('err').textContent='Copied.'}catch(e){$('err').textContent='Copying was blocked here. Select the text and copy it by hand.'}};
+addEventListener('keydown',e=>{const t=e.target.tagName;if(/INPUT|TEXTAREA|SELECT/.test(t))return;const k='1234'.indexOf(e.key);if(k>=0){if(vis().includes(k)){e.preventDefault();stopP(k);stepP(k)}}else if(e.key==='ArrowRight'){e.preventDefault();step()}else if(e.key===' '&&t!=='BUTTON'){e.preventDefault();play()}else if(e.key==='r'||e.key==='R')reset()});
+
+setGraph(textbook());
+applyView();
+setTimeout(race,400);
+}
+</script>
+</body>
+</html>
