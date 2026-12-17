@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beat the algorithm</title>
-<meta name="claude:search" content="A quick phone game about minimum spanning trees. Tap links to connect every town on a small map with the least total cable before the timer runs out, then see whether you matched Kruskal's algorithm and watch it solve the same map. Two rounds of 7 and 10 towns on a bold blue map with white towns and yellow cables.">
+<meta name="claude:search" content="A quick phone game about minimum spanning trees with a twist. Tap links to connect every town on a small map with the least total cable before the timer runs out. Round 1 adds three optional junction boxes: two of them let you beat Kruskal's minimum spanning tree (39) with a Steiner tree (35), one is a detour. Then watch Kruskal solve the map and see the best network. Round 2 is a plain 10-town map.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#2148c8,#152f8f);--deep:light-dark(#18379e,#0f236c);--ink:#fff;--mute:#d3dcfb;--y:#f2c230;--o:#ff8a5c;--idle:rgba(255,255,255,.34)}
+:root{color-scheme:light dark;--bg:light-dark(#2148c8,#152f8f);--deep:light-dark(#18379e,#0f236c);--ink:#fff;--mute:#d3dcfb;--y:#f2c230;--o:#ff8a5c;--m:#4ff0b8;--idle:rgba(255,255,255,.34)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0}
@@ -31,11 +31,12 @@ h1{font-size:clamp(30px,6vw,46px)}
 .tb{height:10px;border-radius:6px;background:var(--deep);margin-top:10px;overflow:hidden}
 .tf{height:100%;width:100%;background:var(--y);transition:width .25s linear}
 .tf.low{background:var(--o)}
-.how{margin:8px 0 0;color:var(--mute);max-width:60ch}
+.how{margin:8px 0 0;color:var(--mute);max-width:62ch}
+.how b{color:#fff}
 </style>
 <header class="wrap">
  <div class="hd"><h1>Beat the algorithm</h1><span class="rd" id="rd">Round 1 of 2 · 7 towns</span></div>
- <p class="how" id="how">Connect every town to every other, directly or through other towns, using the least total cable. Tap a link to build it, tap again to remove it. The clock starts at your first tap.</p>
+ <p class="how" id="how"></p>
  <div class="tb" aria-hidden="true"><div class="tf" id="tf"></div></div>
 </header>
 
@@ -46,6 +47,7 @@ svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:n
 .ln.on{stroke:var(--y);stroke-width:16}
 .ln.loop{stroke:var(--o);stroke-width:14;stroke-dasharray:22 16}
 .ln.alg{stroke:#fff;stroke-width:16}
+.ln.bst{stroke:var(--m);stroke-width:16}
 .ln.ask{stroke:var(--o);stroke-width:16}
 .ln.dim{stroke:rgba(242,194,48,.45);stroke-width:10}
 .hit{stroke:transparent;stroke-width:64;cursor:pointer}
@@ -54,9 +56,14 @@ svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:n
 .bd.on rect{fill:var(--y);stroke:var(--y)}.bd.on text{fill:#14183a}
 .bd.loop rect{fill:var(--o);stroke:var(--o)}.bd.loop text{fill:#14183a}
 .bd.alg rect{fill:#fff;stroke:#fff}.bd.alg text{fill:#14183a}
+.bd.bst rect{fill:var(--m);stroke:var(--m)}.bd.bst text{fill:#14183a}
 .bd{cursor:pointer}
 .tw path{fill:#fff}.tw text{font:800 30px Archivo,system-ui,sans-serif;fill:var(--bg);text-anchor:middle;dominant-baseline:central}
 .tw.in path{fill:var(--y)}.tw.in text{fill:#14183a}
+.jn circle{fill:var(--deep);stroke:#fff;stroke-width:4;stroke-dasharray:8 6}
+.jn text{font:800 26px Archivo,system-ui,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.jn.in circle{fill:var(--y);stroke:var(--y);stroke-dasharray:none}.jn.in text{fill:#14183a}
+.jn.bst circle{fill:var(--m);stroke:var(--m);stroke-dasharray:none}.jn.bst text{fill:#14183a}
 .stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
 .stat b{display:block;font-size:clamp(26px,5vw,36px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .stat span{color:var(--mute);font-size:14px}
@@ -66,11 +73,11 @@ svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:n
 .act .go{flex:1 1 180px}
 </style>
 <main class="wrap">
- <div class="board"><svg id="svg" role="img" aria-label="Map of towns and the links you can build"></svg></div>
+ <div class="board"><svg id="svg" role="img" aria-label="Map of towns, optional junction boxes and the links you can build"></svg></div>
  <div class="stat">
   <div><b id="tot">0</b><span>Your total cable</span></div>
-  <div><b id="lk">0/6</b><span>Links built</span></div>
-  <div><b id="gp">7</b><span>Separate groups</span></div>
+  <div><b id="lk">0</b><span>Links built</span></div>
+  <div><b id="gp">7</b><span>Separate groups of towns</span></div>
  </div>
  <p class="msg" id="msg" aria-live="polite"></p>
  <div class="act">
@@ -97,81 +104,117 @@ svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:n
 .card{background:var(--deep);border-radius:20px;padding:20px 18px 18px;max-width:560px;width:100%;max-height:92vh;overflow:auto;border:2px solid rgba(255,255,255,.25)}
 .card h2{font-size:clamp(26px,6vw,36px)}
 .vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.vs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vs b{display:block;font-size:clamp(34px,9vw,52px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .vs span{color:var(--mute);font-size:14px}
 .vs .me b{color:var(--y)}
+.vs .bs b{color:var(--m)}
 .card p{margin:.5em 0}
 .card .act{margin-top:16px}
 </style>
 <div class="res" id="res" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="rh"><h2 id="rh"></h2><div class="vs" id="vs"></div><div id="rx"></div><div class="act" id="ra"></div></div></div>
 
-<footer class="wrap" style="padding-bottom:22px;color:var(--mute);font-size:14px">Made for an operations research class on minimum spanning trees. The algorithm's answer is worked out on this page with Kruskal's method.</footer>
+<footer class="wrap" style="padding-bottom:22px;color:var(--mute);font-size:14px">Made for an operations research class on minimum spanning trees. Kruskal's answer is worked out on this page; the best network with junction boxes is found by running Kruskal for every possible set of junctions and keeping the cheapest.</footer>
 
 <script>
 {
+const HOW_J='Connect all 7 towns using the least total cable. <b>J1, J2 and J3</b> (dashed circles) are optional junction boxes at road forks: cable can run through them, but they do not need connecting. Tap a link to build it, tap again to remove it. The clock starts at your first tap.';
+const HOW='Connect every town to every other, directly or through other towns, using the least total cable. Tap a link to build it, tap again to remove it. The clock starts at your first tap.';
 const ROUNDS=[
- {name:'7 towns',secs:60,w:1000,h:700,
+ {name:'7 towns',secs:90,w:1000,h:700,how:HOW_J,
   towns:[['A',140,140],['B',430,95],['C',800,140],['D',230,395],['E',580,380],['F',330,620],['G',800,590]],
-  links:[['A','B',7],['A','D',5],['B','C',8],['B','D',9],['B','E',7],['C','E',5],['D','E',15],['D','F',6],['E','F',8],['E','G',9],['F','G',11]]},
- {name:'10 towns',secs:90,w:1000,h:820,
+  jn:[['J1',630,215],['J2',600,520],['J3',253,208]],
+  links:[['A','B',7],['A','D',5],['B','C',8],['B','D',9],['B','E',7],['C','E',5],['D','E',15],['D','F',6],['E','F',8],['E','G',9],['F','G',11],
+   ['J1','B',5],['J1','C',3],['J1','E',2],['J2','E',3],['J2','F',5],['J2','G',6],['J3','A',2],['J3','B',7,.56],['J3','D',4,.6]]},
+ {name:'10 towns',secs:90,w:1000,h:820,how:HOW,
   towns:[['A',110,130],['B',400,80],['C',660,150],['D',900,100],['E',230,390],['F',520,360],['G',800,400],['H',100,700],['I',420,680],['J',790,720]],
   links:[['A','B',6],['A','E',7],['B','C',9],['B','E',8],['B','F',4],['C','D',5],['C','F',6],['C','G',10],['D','G',7],['E','F',5],['E','H',9],['E','I',11],['F','I',6],['F','G',12],['G','J',6],['H','I',8],['I','J',13],['G','I',14]]}];
 
 const $=id=>document.getElementById(id);
-let R=0,S=null,clock=null,replay=null,scores=[];
+let R=0,S=null,clock=null,replay=null,later=null,scores=[];
 
 function dsu(n){const p=[...Array(n).keys()],f=x=>{while(p[x]!==x){p[x]=p[p[x]];x=p[x]}return x};return{f,u(a,b){a=f(a);b=f(b);if(a===b)return false;p[a]=b;return true}}}
-function graph(r){const ix={};r.towns.forEach((t,i)=>ix[t[0]]=i);return{n:r.towns.length,T:r.towns.map(([k,x,y])=>({k,x,y})),E:r.links.map(([a,b,w])=>({u:ix[a],v:ix[b],w,nm:`${a}–${b}`}))}}
+function graph(r){const T=r.towns.map(([k,x,y])=>({k,x,y,j:false})).concat((r.jn||[]).map(([k,x,y])=>({k,x,y,j:true})));const ix={};T.forEach((t,i)=>ix[t.k]=i);
+ return{n:T.length,nT:r.towns.length,T,J:T.map((t,i)=>t.j?i:-1).filter(i=>i>=0),E:r.links.map(([a,b,w,t])=>({u:ix[a],v:ix[b],w,t:t||.5,nm:`${a}–${b}`}))}}
 function kruskal(g,ids){const order=[...ids].sort((a,b)=>g.E[a].w-g.E[b].w||a-b),d=dsu(g.n),ev=[];for(const i of order){const ok=d.u(g.E[i].u,g.E[i].v);ev.push({i,ok})}return ev}
 const cost=(g,ids)=>ids.reduce((s,i)=>s+g.E[i].w,0);
-function groups(g,ids){const d=dsu(g.n);let c=g.n;ids.forEach(i=>{if(d.u(g.E[i].u,g.E[i].v))c--});return{c,d}}
+// cheapest tree on all towns plus the given junctions (Kruskal on that set of points)
+function mstOn(g,js){const keep=new Set([...Array(g.nT).keys(),...js]),ids=g.E.map((e,i)=>i).filter(i=>keep.has(g.E[i].u)&&keep.has(g.E[i].v)),
+ t=kruskal(g,ids).filter(x=>x.ok).map(x=>x.i);return{ok:t.length===keep.size-1,cost:cost(g,t),ids:t}}
+// best network: try every set of junctions, keep the cheapest (a Steiner tree)
+function bestNet(g){let b=null;for(let m=0;m<(1<<g.J.length);m++){const js=g.J.filter((j,k)=>m>>k&1),r=mstOn(g,js);
+ if(r.ok&&(!b||r.cost<b.cost||(r.cost===b.cost&&js.length<b.js.length)))b={...r,js}}return b}
+function groups(g,ids){const d=dsu(g.n);ids.forEach(i=>d.u(g.E[i].u,g.E[i].v));const r=new Set();for(let v=0;v<g.nT;v++)r.add(d.f(v));return{c:r.size,d}}
 function loopEdges(g,ids){const out=new Set();ids.forEach(i=>{const d=dsu(g.n);ids.forEach(j=>{if(j!==i)d.u(g.E[j].u,g.E[j].v)});if(d.f(g.E[i].u)===d.f(g.E[i].v))out.add(i)});return out}
+const names=(g,js)=>{const k=js.map(j=>g.T[j].k);return k.length<2?k.join(''):k.slice(0,-1).join(', ')+' and '+k[k.length-1]};
 
-function start(r){clearInterval(clock);clearInterval(replay);R=r;const g=graph(ROUNDS[r]);const ev=kruskal(g,g.E.map((e,i)=>i));
- S={g,best:cost(g,ev.filter(x=>x.ok).map(x=>x.i)),algo:ev,on:[],hist:[],left:ROUNDS[r].secs,started:false,over:false,mode:'play',show:new Set(),ask:-1};
- $('rd').textContent=`Round ${r+1} of ${ROUNDS.length} · ${ROUNDS[r].name}`;$('res').hidden=true;
+function start(r){clearInterval(clock);clearInterval(replay);clearTimeout(later);R=r;const g=graph(ROUNDS[r]);
+ const town=g.E.map((e,i)=>i).filter(i=>!g.T[g.E[i].u].j&&!g.T[g.E[i].v].j),ev=kruskal(g,town),kr=cost(g,ev.filter(x=>x.ok).map(x=>x.i)),B=bestNet(g);
+ S={g,kr,best:B.cost,bestIds:B.ids,bestJ:B.js,hasJ:g.J.length>0,algo:ev,on:[],hist:[],left:ROUNDS[r].secs,started:false,over:false,mode:'play',phase:'',show:new Set(),ask:-1};
+ $('rd').textContent=`Round ${r+1} of ${ROUNDS.length} · ${ROUNDS[r].name}${S.hasJ?' + 3 junctions':''}`;$('how').innerHTML=ROUNDS[r].how;$('res').hidden=true;
+ document.querySelectorAll('main .act .tmp').forEach(b=>b.remove());
  $('chips').innerHTML=g.E.map((e,i)=>[e.nm,i]).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,i])=>`<button data-i="${i}" aria-pressed="false">${t} · ${g.E[i].w}</button>`).join('');
  draw();tick()}
 
 function townPath(x,y){return `M${x-30} ${y+24}V${y-6}L${x} ${y-32}L${x+30} ${y-6}V${y+24}Z`}
-function draw(){const g=S.g,r=ROUNDS[R],on=new Set(S.on),lp=S.mode==='play'?loopEdges(g,S.on):new Set(),{d}=groups(g,S.on),touched=new Set();S.on.forEach(i=>{touched.add(g.E[i].u);touched.add(g.E[i].v)});
- const cls=i=>S.mode==='replay'?(S.show.has(i)?'alg':i===S.ask?'ask':on.has(i)?'dim':''):(lp.has(i)?'loop':on.has(i)?'on':'');
+function draw(){const g=S.g,r=ROUNDS[R],on=new Set(S.on),lp=S.mode==='play'?loopEdges(g,S.on):new Set(),touched=new Set();S.on.forEach(i=>{touched.add(g.E[i].u);touched.add(g.E[i].v)});
+ const rep=S.mode==='replay',cls=i=>rep?(S.show.has(i)?(S.phase==='best'?'bst':'alg'):i===S.ask?'ask':on.has(i)?'dim':''):(lp.has(i)?'loop':on.has(i)?'on':'');
  let s='';g.E.forEach((e,i)=>{const a=g.T[e.u],b=g.T[e.v];s+=`<line class="ln ${cls(i)}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`});
  g.E.forEach((e,i)=>{const a=g.T[e.u],b=g.T[e.v];s+=`<line class="hit" data-i="${i}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"><title>${e.nm}, ${e.w}</title></line>`});
- g.E.forEach((e,i)=>{const a=g.T[e.u],b=g.T[e.v],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,w=String(e.w).length>1?72:56;s+=`<g class="bd ${cls(i)}" data-i="${i}"><rect x="${mx-w/2}" y="${my-25}" width="${w}" height="50" rx="14"/><text x="${mx}" y="${my+1}">${e.w}</text></g>`});
- g.T.forEach((t,v)=>{s+=`<g class="tw ${touched.has(v)?'in':''}"><path d="${townPath(t.x,t.y)}"/><text x="${t.x}" y="${t.y+2}">${t.k}</text></g>`});
+ g.E.forEach((e,i)=>{const a=g.T[e.u],b=g.T[e.v],mx=a.x+(b.x-a.x)*e.t,my=a.y+(b.y-a.y)*e.t,w=String(e.w).length>1?72:56;s+=`<g class="bd ${cls(i)}" data-i="${i}"><rect x="${mx-w/2}" y="${my-25}" width="${w}" height="50" rx="14"/><text x="${mx}" y="${my+1}">${e.w}</text></g>`});
+ const bj=new Set(S.phase==='best'?S.bestJ:[]);
+ g.T.forEach((t,v)=>{if(t.j)s+=`<g class="jn ${bj.has(v)?'bst':!rep&&touched.has(v)?'in':''}"><circle cx="${t.x}" cy="${t.y}" r="33"/><text x="${t.x}" y="${t.y+1}">${t.k}</text></g>`;
+  else s+=`<g class="tw ${touched.has(v)?'in':''}"><path d="${townPath(t.x,t.y)}"/><text x="${t.x}" y="${t.y+2}">${t.k}</text></g>`});
  const svg=$('svg');svg.setAttribute('viewBox',`40 30 ${r.w-80} ${r.h-40}`);svg.innerHTML=s;
  $('chips').querySelectorAll('button').forEach(b=>{const i=+b.dataset.i;b.className=S.mode==='play'&&lp.has(i)?'loop':on.has(i)?'on':'';b.setAttribute('aria-pressed',on.has(i));b.disabled=S.mode!=='play'||S.over});
- const {c}=groups(g,S.on);$('tot').textContent=cost(g,S.on);$('lk').textContent=`${S.on.length}/${g.n-1}`;$('gp').textContent=c;
+ const {c}=groups(g,S.on);$('tot').textContent=cost(g,S.on);$('lk').textContent=S.hasJ?S.on.length:`${S.on.length}/${g.nT-1}`;$('gp').textContent=c;
  $('done').disabled=S.mode!=='play'||S.over||c!==1;$('undo').disabled=S.mode!=='play'||S.over||!S.hist.length;$('clear').disabled=S.mode!=='play'||S.over||!S.on.length;
- if(S.mode==='play'&&!S.over)$('msg').textContent=lp.size?'Orange links sit on a loop: at least one of them is not needed.':c===1?'Everything is connected. Lock it in, or keep trimming the cost.':S.on.length?`${c} separate groups left to join.`:'';
- $('msg').className='msg'+(lp.size?' warn':'')}
+ if(S.mode==='play'&&!S.over)$('msg').textContent=lp.size?'Orange links sit on a loop: at least one of them is not needed.':c===1?'Every town is connected. Lock it in, or keep trimming the cost.':S.on.length?`${c} separate groups of towns left to join.`:'';
+ $('msg').className='msg'+(lp.size&&S.mode==='play'?' warn':'')}
 
 function toggle(i){if(S.mode!=='play'||S.over)return;if(!S.started){S.started=true;clock=setInterval(tick,250);S.t0=Date.now();S.base=S.left}
  S.hist.push([...S.on]);S.on=S.on.includes(i)?S.on.filter(x=>x!==i):[...S.on,i];draw()}
 
 function tick(){if(S.started&&!S.over){S.left=Math.max(0,S.base-(Date.now()-S.t0)/1000)}const f=$('tf'),p=S.left/ROUNDS[R].secs;f.style.width=(p*100)+'%';f.classList.toggle('low',p<.25);if(S.started&&!S.over&&S.left<=0)finish(true)}
 
-function finish(timeUp){if(S.over)return;S.over=true;clearInterval(clock);draw();const g=S.g,n=g.n,{c}=groups(g,S.on),mine=cost(g,S.on),best=S.best,ok=c===1;
- const inner=ok?cost(g,kruskal(g,S.on).filter(x=>x.ok).map(x=>x.i)):0,waste=mine-inner,pricier=inner-best;
- scores[R]={ok,mine,best};
- $('rh').textContent=!ok?(timeUp?'Time is up':'Not connected yet'):mine===best?'You matched the algorithm':`${mine-best} more than the algorithm`;
- $('vs').innerHTML=`<div class="me"><b>${ok?mine:'–'}</b><span>${ok?'Your network':`${c} groups were still separate`}</span></div><div><b>${best}</b><span>Kruskal's network</span></div>`;
+function finish(timeUp){if(S.over)return;S.over=true;clearInterval(clock);draw();
+ const g=S.g,{c}=groups(g,S.on),mine=cost(g,S.on),best=S.best,kr=S.kr,ok=c===1,beat=S.hasJ&&best<kr;
+ const deg=j=>S.on.filter(i=>g.E[i].u===j||g.E[i].v===j).length,dead=g.J.filter(j=>deg(j)===1),usedJ=g.J.filter(j=>deg(j)>1);
+ // split the gap: dead-end junction cables, loops, pricier links for the junctions used, and the choice of junctions
+ const live=S.on.filter(i=>!dead.includes(g.E[i].u)&&!dead.includes(g.E[i].v)),deadCost=mine-cost(g,live);
+ const inner=ok?cost(g,kruskal(g,live).filter(x=>x.ok).map(x=>x.i)):0,waste=cost(g,live)-inner,forSet=ok?mstOn(g,usedJ).cost:0,pricier=inner-forSet,jgap=forSet-best;
+ const missed=S.bestJ.filter(j=>!usedJ.includes(j)),extra=usedJ.filter(j=>!S.bestJ.includes(j)),skip=g.J.filter(j=>!S.bestJ.includes(j));
+ scores[R]={ok,mine,best,kr};
+ $('rh').textContent=!ok?(timeUp?'Time is up':'Not connected yet'):mine===best?(beat?'You beat the algorithm':'You matched the algorithm'):beat&&mine<kr?`You beat Kruskal by ${kr-mine}`:beat&&mine===kr?`${kr}: exactly Kruskal. Not the cheapest`:`${mine-best} more than the ${beat?'best':'algorithm'}`;
+ $('vs').className='vs'+(beat?' three':'');
+ $('vs').innerHTML=`<div class="me"><b>${ok?mine:'–'}</b><span>${ok?'Your network':`${c} groups of towns were still separate`}</span></div><div><b>${kr}</b><span>Kruskal's network</span></div>`+(beat?`<div class="bs"><b>${best}</b><span>Best possible</span></div>`:'');
  let t='';
  if(!ok)t=`<p>Every town must be reachable from every other. ${c} separate groups means some towns had no route to the rest.</p>`;
+ else if(mine===best&&beat)t=`<p>Kruskal, Prim and Borůvka only join town to town, so they stop at ${kr}. You routed through ${names(g,S.bestJ)}, where three cables meet and share one stretch of road${skip.length?`, and left out ${names(g,skip)}`:''}. That is a Steiner tree, and it is ${kr-best} cheaper than the minimum spanning tree.</p>`;
  else if(mine===best)t=`<p>Your ${S.on.length} links make a minimum spanning tree: every town connected, no loops, and nothing cheaper exists.</p>`;
- else{if(waste>0)t+=`<p><b>${waste}</b> went on links that only made loops. A network that reaches ${n} towns needs just ${n-1} links; you built ${S.on.length}.</p>`;
-  if(pricier>0)t+=`<p><b>${pricier}</b> came from picking pricier links where a cheaper one would also have joined the same towns.</p>`;
-  t+=`<p>You were ${Math.round((mine-best)/best*100)}% over the minimum.</p>`}
+ else if(beat&&mine===kr&&!usedJ.length)t=`<p>You found the minimum spanning tree, the same ${kr} as Kruskal: the cheapest way to join the towns town to town.</p><p>But ${names(g,S.bestJ)} ${S.bestJ.length>1?'are road forks':'is a road fork'} where three roads meet. Put a junction box there and three cables share one stretch of road instead of running side by side: ${best} in total.</p>`;
+ else{if(deadCost>0)t+=`<p><b>${deadCost}</b> went on ${dead.length>1?'dead ends':'a dead end'}: ${names(g,dead)} ${dead.length>1?'have':'has'} one cable in and nothing out.</p>`;
+  if(waste>0)t+=`<p><b>${waste}</b> went on links that only made loops.</p>`;
+  if(pricier>0)t+=`<p><b>${pricier}</b> came from picking pricier links where a cheaper one would also have joined the same places.</p>`;
+  if(jgap>0){t+=`<p><b>${jgap}</b> came from which junctions you used.`;
+   if(missed.length)t+=` ${names(g,missed)} would have saved cable: three cables meet there and share one stretch of road.`;
+   if(extra.length)t+=` ${names(g,extra)} ${extra.length>1?'are detours':'is a detour'}: every route through ${extra.length>1?'them':'it'} costs more than the direct road.`;
+   t+='</p>'}
+  t+=`<p>You were ${Math.round((mine-best)/best*100)}% over the ${beat?'best':'minimum'}.</p>`}
  $('rx').innerHTML=t;
- $('ra').innerHTML=`<button id="watch">Watch Kruskal solve it</button>${R+1<ROUNDS.length?'<button class="go" id="next">Next round</button>':'<button class="go" id="again">Play again</button>'}`;
+ $('ra').innerHTML=`<button id="watch">${beat?'Watch Kruskal, then the best':'Watch Kruskal solve it'}</button>${R+1<ROUNDS.length?'<button class="go" id="next">Next round</button>':'<button class="go" id="again">Play again</button>'}`;
  $('res').hidden=false;$('watch').focus();
  $('watch').onclick=watch;if($('next'))$('next').onclick=()=>start(R+1);if($('again'))$('again').onclick=()=>{scores=[];start(0)}}
 
-function watch(){$('res').hidden=true;S.mode='replay';S.show=new Set();S.ask=-1;let k=0;const ev=S.algo.slice(0,S.algo.findIndex((x,j)=>S.algo.slice(0,j+1).filter(y=>y.ok).length===S.g.n-1)+1);
- $('msg').className='msg';$('msg').textContent='Kruskal takes the cheapest link left each time and skips any that would close a loop.';draw();
- replay=setInterval(()=>{if(k>=ev.length){clearInterval(replay);S.ask=-1;draw();$('msg').textContent=`Done: ${S.g.n-1} links, total ${S.best}. Your links are the faint yellow ones.`;showEnd();return}
-  const x=ev[k++],e=S.g.E[x.i];if(x.ok){S.show.add(x.i);S.ask=-1;$('msg').textContent=`Take ${e.nm} (${e.w}): it joins two separate groups.`}else{S.ask=x.i;$('msg').textContent=`Skip ${e.nm} (${e.w}): both ends are already connected, so it would make a loop.`}draw()},1100)}
+function watch(){$('res').hidden=true;document.querySelector('.board').scrollIntoView({block:'start',behavior:'smooth'});S.mode='replay';S.phase='kruskal';S.show=new Set();S.ask=-1;let k=0;const g=S.g,beat=S.hasJ&&S.best<S.kr;
+ const ev=S.algo.slice(0,S.algo.findIndex((x,j)=>S.algo.slice(0,j+1).filter(y=>y.ok).length===g.nT-1)+1);
+ $('msg').className='msg';$('msg').textContent='Kruskal takes the cheapest link left each time and skips any that would close a loop.'+(S.hasJ?' It only knows town-to-town links.':'');draw();
+ replay=setInterval(()=>{if(k>=ev.length){clearInterval(replay);S.ask=-1;draw();
+   if(!beat){$('msg').textContent=`Done: ${g.nT-1} links, total ${S.kr}. Your links are the faint yellow ones.`;showEnd();return}
+   $('msg').textContent=`Kruskal stops at ${S.kr}: the minimum spanning tree of the 7 towns.`;
+   later=setTimeout(()=>{S.phase='best';S.show=new Set(S.bestIds);draw();const skip=g.J.filter(j=>!S.bestJ.includes(j));
+    $('msg').textContent=`The best network, ${S.best}: through ${names(g,S.bestJ)}, where three cables meet and share road.${skip.length?` ${names(g,skip)} is a detour, so it stays out.`:''}`;showEnd()},2200);return}
+  const x=ev[k++],e=g.E[x.i];if(x.ok){S.show.add(x.i);S.ask=-1;$('msg').textContent=`Take ${e.nm} (${e.w}): it joins two separate groups.`}else{S.ask=x.i;$('msg').textContent=`Skip ${e.nm} (${e.w}): both ends are already connected, so it would make a loop.`}draw()},1100)}
 
 function showEnd(){const act=document.querySelector('main .act');act.querySelectorAll('.tmp').forEach(b=>b.remove());const b=document.createElement('button');b.className='go tmp';
  if(R+1<ROUNDS.length){b.textContent='Next round';b.onclick=()=>{b.remove();start(R+1)}}else{b.textContent='Play again';b.onclick=()=>{b.remove();scores=[];start(0)}}
