@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MST lab: Kruskal, Prim and Borůvka, step by step</title>
+<style>
+:root{--ink:#17181C;--paper:#F4F0E7;--card:#FBF8F1;--blue:#2148C8;--lblue:#7D96FF;--or:#E4572E;--ord:#B83A16;--grey:#C9C2B2;--mute:#5E5B55;--line:#D9D1C0;--night:#14161B;--yel:#F2C230;--grn:#2E7D5B}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:"Segoe UI",Calibri,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;padding:10px 22px;background:var(--night);color:#EDEAE3;flex-wrap:wrap}
+header h1{font-size:22px;margin:0 14px 0 0;font-weight:700;letter-spacing:.2px}
+header h1 span{color:var(--yel)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{font:600 17px inherit;font-family:inherit;padding:9px 16px;border-radius:8px;border:2px solid #3A3D46;background:#1B1E25;color:#EDEAE3;cursor:pointer}
+.tab.on{background:var(--yel);color:var(--ink);border-color:var(--yel)}
+main{padding:12px 22px 16px}
+.methods{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+.m{flex:1;min-width:210px;text-align:left;padding:10px 16px;border-radius:10px;border:3px solid var(--ink);background:var(--card);cursor:pointer;font-family:inherit}
+.m b{display:block;font-size:26px;line-height:1.1}
+.m small{font-size:15px;color:var(--mute)}
+.m.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.m.on small{color:#DDE4FF}
+.stage{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(320px,1fr);gap:16px;margin-top:12px}
+.board{background:#fff;border:2px solid var(--ink);border-radius:10px;position:relative}
+svg{display:block;width:100%;height:calc(100vh - 262px);min-height:430px}
+aside{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;height:calc(100vh - 262px);min-height:430px;overflow:hidden}
+.rule{font-size:17px;color:var(--mute)}
+.stepno{font:700 14px ui-monospace,Consolas,monospace;color:var(--blue);letter-spacing:.5px}
+.say{font-size:23px;line-height:1.3;font-weight:600;min-height:3.9em}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:6px 10px}
+.stat b{display:block;font-size:26px}
+.stat span{font-size:14px;color:var(--mute)}
+.list{flex:1;overflow:auto;border-top:2px solid var(--line);padding-top:6px}
+.list h4{margin:2px 0 6px;font-size:15px;color:var(--mute);font-weight:600}
+.row{display:grid;grid-template-columns:70px 1fr 30px;gap:6px;font-size:17px;padding:3px 6px;border-radius:6px}
+.row.ok{color:var(--blue);font-weight:700}
+.row.no{color:var(--ord);text-decoration:line-through}
+.row.cur{background:#FDE7DE;outline:2px solid var(--or)}
+.row.wait{color:#8A8578}
+.controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.btn{font:700 19px inherit;font-family:inherit;padding:10px 18px;border-radius:9px;border:2.5px solid var(--ink);background:#fff;cursor:pointer}
+.btn.pri{background:var(--ink);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.speed{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute)}
+.same{margin-left:auto;font-size:18px;background:#fff;border:2px solid var(--line);border-radius:9px;padding:8px 14px}
+.same b{color:var(--blue)}
+.keys{font-size:13px;color:var(--mute);margin-top:6px}
+#tests{display:none;padding:14px 22px 30px;max-width:1250px}
+#tests h2{font-size:28px;margin:6px 0 6px}
+#tests p,#tests li{font-size:17px;line-height:1.45}
+table.t{border-collapse:collapse;width:100%;font-size:17px;margin:10px 0;background:#fff}
+table.t th,table.t td{border-bottom:1.5px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.t th{background:var(--night);color:#fff;font-weight:600}
+td.r,th.r{text-align:right}
+.big{font-size:30px;font-weight:800;color:var(--blue);margin:8px 0}
+.bar{height:22px;background:var(--blue);border-radius:4px}
+.barbox{background:#EEE8DA;border-radius:4px;width:100%}
+details summary{cursor:pointer;font-size:17px;font-weight:600;margin:6px 0}
+.log{max-height:300px;overflow:auto;font:14px ui-monospace,Consolas,monospace;background:#fff;border:1.5px solid var(--line);padding:8px}
+.pickrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+select,input[type=number]{font-size:17px;padding:6px 8px;border-radius:7px;border:2px solid var(--ink)}
+.note{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>MST lab: <span>Kruskal · Prim · Borůvka</span></h1>
+  <div class="tabs">
+    <button class="tab on" data-net="towns">1 · Small example: 7 towns</button>
+    <button class="tab" data-net="iimk">2 · IIMK campus: real data</button>
+    <button class="tab" data-net="tests">3 · The 304-network check</button>
+  </div>
+</header>
+<main id="viewer">
+  <div class="methods">
+    <button class="m on" data-m="k"><b>Kruskal</b><small>1956 · shortest link first, skip loops</small></button>
+    <button class="m" data-m="p"><b>Prim</b><small>1957 · grow one tree from the hub</small></button>
+    <button class="m" data-m="b"><b>Borůvka</b><small>1926 · every group grabs its cheapest link</small></button>
+  </div>
+  <div class="stage">
+    <div class="board"><svg id="g" role="img" aria-label="Network diagram"></svg></div>
+    <aside>
+      <div class="rule" id="rule"></div>
+      <div class="stepno" id="stepno"></div>
+      <div class="say" id="say"></div>
+      <div class="stats">
+        <div class="stat"><b id="s1"></b><span id="s1l">links chosen</span></div>
+        <div class="stat"><b id="s2"></b><span id="s2l">total length</span></div>
+      </div>
+      <div class="list" id="list"></div>
+    </aside>
+  </div>
+  <div class="controls">
+    <button class="btn" id="reset" title="R">⟲ Reset</button>
+    <button class="btn" id="back" title="Left arrow">◀ Back</button>
+    <button class="btn pri" id="step" title="Right arrow">Step ▶</button>
+    <button class="btn" id="play" title="Space">▶ Play</button>
+    <label class="speed">slow <input type="range" id="speed" min="250" max="2200" step="50" value="1100" style="direction:rtl"> fast</label>
+    <div class="same" id="same"></div>
+  </div>
+  <div class="keys">Keys: → step · ← back · space play/pause · R reset · 1, 2, 3 switch method. <span id="netnote"></span></div>
+</main>
+
+<section id="tests">
+  <h2>The 304-network check: do all three always give the same total?</h2>
+  <p>On any connected network, Kruskal, Prim and Borůvka must reach the same total length. A bug usually shows up as a different total, especially when several links have the same length. So we generate 304 networks, run all three methods on each one, and compare the totals. Everything below runs live in this page, with the same code as the stepper.</p>
+  <table class="t">
+    <tr><th>Group</th><th class="r">Networks</th><th>How they are built</th><th class="r">All three agree</th></tr>
+    <tr><td>Sample campus</td><td class="r">1</td><td>11 buildings, 20 links (illustrative, not IIMK)</td><td class="r" id="r0">not run yet</td></tr>
+    <tr><td>7-town map</td><td class="r">1</td><td>The game network: 7 towns, 11 links (tab 1)</td><td class="r" id="r1">not run yet</td></tr>
+    <tr><td>IIMK routes</td><td class="r">1</td><td>17 buildings, the 23 routes in the Computer Centre plan (tab 2)</td><td class="r" id="r2">not run yet</td></tr>
+    <tr><td>IIMK any pair</td><td class="r">1</td><td>17 buildings, all 136 pairs allowed</td><td class="r" id="r3">not run yet</td></tr>
+    <tr><td>Random</td><td class="r">200</td><td>4 to 30 points placed at random (seeds 1 to 200); each joined to its 3 nearest, plus links joining any separate groups; length = distance</td><td class="r" id="r4">not run yet</td></tr>
+    <tr><td>Tied lengths</td><td class="r">100</td><td>12 random points (seeds 1 to 100), every length cut to 1, 2 or 3, so many links tie: the stress test</td><td class="r" id="r5">not run yet</td></tr>
+  </table>
+  <button class="btn pri" id="runall">▶ Run the 304 checks</button>
+  <div class="big" id="verdict"></div>
+  <details><summary>Every network, one line each</summary><div class="log" id="log">Run the checks first.</div></details>
+
+  <h2 style="margin-top:26px">Watch any test network in the stepper</h2>
+  <div class="pickrow">
+    <select id="kind"><option value="rand">Random network, seed</option><option value="tie">Tied-lengths network, seed</option></select>
+    <input type="number" id="seed" min="1" max="200" value="7" style="width:90px">
+    <button class="btn" id="open">Open in the stepper</button>
+    <span class="note">Seeds 1 to 200 for random, 1 to 100 for tied lengths: the same networks as in the check.</span>
+  </div>
+
+  <h2 style="margin-top:26px">How much work does each one do? (step-count race, seed 4242)</h2>
+  <p>Same answer, different work. We count basic steps in the code (one comparison in the sort, one union-find move, one scan of a link or a point), not seconds, because seconds depend on the computer. Our Prim is the simple array version, which scans every point each time.</p>
+  <div class="pickrow">
+    <button class="btn" id="raceS">Sparse: 500 points, 1,637 links</button>
+    <button class="btn" id="raceD">Dense: 1,000 points, 4,99,500 links</button>
+  </div>
+  <div id="race"></div>
+  <p class="note">Points are spread at random in a square with seed 4242. Sparse: each point joined to its 4 nearest, plus a chain so everything connects. Dense: every pair joined.</p>
+</section>
+
+<script>
+//ALGO-START
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function dsu(n){const p=Array.from({length:n},(_,i)=>i);const f=x=>{while(p[x]!==x){p[x]=p[p[x]];x=p[x]}return x};return{f,u(a,b){a=f(a);b=f(b);if(a===b)return false;p[a]=b;return true}}}
+function adjOf(g){const a=g.nodes.map(()=>[]);g.edges.forEach((e,i)=>{a[e.u].push(i);a[e.v].push(i)});return a}
+function cheaper(E,i,j){return j<0||E[i].w<E[j].w||(E[i].w===E[j].w&&i<j)}
+function kruskalEvents(g){const n=g.nodes.length,E=g.edges,ord=E.map((e,i)=>i).sort((a,b)=>E[a].w-E[b].w||a-b),d=dsu(n),ev=[];let c=0;for(const i of ord){if(c===n-1)break;const ok=d.u(E[i].u,E[i].v);if(ok)c++;ev.push({k:'check',e:i,ok})}return ev}
+function primEvents(g,s){const n=g.nodes.length,E=g.edges,adj=adjOf(g),inT=new Array(n).fill(false),ev=[];inT[s]=true;for(let k=1;k<n;k++){let best=-1;const fr=[];for(let v=0;v<n;v++){if(!inT[v])continue;for(const i of adj[v]){const o=E[i].u===v?E[i].v:E[i].u;if(inT[o])continue;fr.push(i);if(cheaper(E,i,best))best=i}}if(best<0)break;inT[E[best].u]=inT[E[best].v]=true;ev.push({k:'add',e:best,fr})}return ev}
+function boruvkaEvents(g){const n=g.nodes.length,E=g.edges,d=dsu(n),ev=[];let comps=n,round=0;while(comps>1){round++;const ch=new Map();for(let i=0;i<E.length;i++){const a=d.f(E[i].u),b=d.f(E[i].v);if(a===b)continue;for(const c of[a,b]){const cur=ch.has(c)?ch.get(c):-1;if(cheaper(E,i,cur))ch.set(c,i)}}if(!ch.size)break;const picks=[...new Set(ch.values())],added=[];ev.push({k:'pick',round,picks,checked:E.length,groups:comps});for(const i of picks)if(d.u(E[i].u,E[i].v)){added.push(i);comps--}ev.push({k:'merge',round,added,left:comps})}return ev}
+function mstOf(g){return kruskalEvents(g).filter(x=>x.ok).map(x=>x.e)}
+function sum(g,ids){return ids.reduce((a,i)=>a+g.edges[i].w,0)}
+function fromLists(unit,nodes,links,fw){const N=nodes.map(([name,x,y])=>({name,x,y}));const E=links.map(([u,v,w])=>({u,v,w:w!=null?w:Math.round(Math.hypot(N[u].x-N[v].x,N[u].y-N[v].y)*(fw?fw(u,v):1)/10)*10}));return{unit,nodes:N,edges:E}}
+function campus(){return fromLists('m',[['Data centre',500,300],['Academic',470,170],['Library',650,190],['Faculty',310,110],['MDC',860,110],['Admin',290,300],['Hostel A',680,410],['Hostel B',860,470],['Hostel C',540,520],['Mess',390,430],['Sports',170,500]],[[0,1],[0,2],[0,5],[0,9],[0,6],[0,8],[1,3],[1,2],[3,5],[2,4],[4,7],[2,6],[6,7],[6,8],[8,9],[9,10],[5,10],[5,9],[7,8],[3,4]],(u,v)=>(u===4||v===4||u===10||v===10)?1.25:1)}
+const IIMK_N=[["CC", 293, 286], ["FB-1", 494, 270], ["CR-A", 454, 183], ["FB-2", 373, 160], ["CR-B", 315, 114], ["FB-3", 215, 103], ["CR-C", 191, 74], ["Admin", 559, 330], ["Library", 487, 402], ["H-A", 280, 502], ["H-B", 244, 488], ["H-C", 173, 445], ["2BHK-D", 512, 520], ["2BHK-C", 536, 415], ["C-type", 733, 62], ["FD", 761, 297], ["F-type", 827, 261]],IIMK_R=[[0, 9, 155], [0, 15, 625], [0, 12, 315], [0, 14, 690], [0, 1, 135], [0, 3, 80], [0, 5, 130], [0, 7, 230], [9, 10, 30], [10, 11, 55], [15, 16, 180], [12, 13, 115], [1, 2, 65], [3, 4, 45], [5, 6, 45], [7, 8, 95], [11, 0, 130], [16, 0, 795], [13, 0, 240], [2, 0, 125], [4, 0, 100], [6, 0, 180], [8, 0, 165]],IIMK_A=[[0, 1, 135], [0, 2, 125], [0, 3, 80], [0, 4, 100], [0, 5, 130], [0, 6, 180], [0, 7, 230], [0, 8, 165], [0, 9, 155], [0, 10, 140], [0, 11, 130], [0, 12, 315], [0, 13, 240], [0, 14, 690], [0, 15, 625], [0, 16, 795], [1, 2, 65], [1, 3, 110], [1, 4, 150], [1, 5, 215], [1, 6, 260], [1, 7, 105], [1, 8, 95], [1, 9, 220], [1, 10, 225], [1, 11, 245], [1, 12, 250], [1, 13, 145], [1, 14, 565], [1, 15, 490], [1, 16, 660], [2, 3, 60], [2, 4, 95], [2, 5, 165], [2, 6, 205], [2, 7, 160], [2, 8, 155], [2, 9, 245], [2, 10, 245], [2, 11, 250], [2, 12, 315], [2, 13, 210], [2, 14, 565], [2, 15, 530], [2, 16, 695], [3, 4, 45], [3, 5, 110], [3, 6, 150], [3, 7, 210], [3, 8, 180], [3, 9, 225], [3, 10, 215], [3, 11, 210], [3, 12, 340], [3, 13, 245], [3, 14, 625], [3, 15, 590], [3, 16, 755], [4, 5, 70], [4, 6, 110], [4, 7, 255], [4, 8, 230], [4, 9, 255], [4, 10, 245], [4, 11, 225], [4, 12, 385], [4, 13, 290], [4, 14, 640], [4, 15, 625], [4, 16, 785], [5, 6, 45], [5, 7, 320], [5, 8, 285], [5, 9, 275], [5, 10, 260], [5, 11, 225], [5, 12, 440], [5, 13, 350], [5, 14, 695], [5, 15, 690], [5, 16, 850], [6, 7, 365], [6, 8, 330], [6, 9, 320], [6, 10, 300], [6, 11, 265], [6, 12, 485], [6, 13, 395], [6, 14, 710], [6, 15, 725], [6, 16, 885], [7, 8, 95], [7, 9, 265], [7, 10, 280], [7, 11, 315], [7, 12, 190], [7, 13, 75], [7, 14, 520], [7, 15, 400], [7, 16, 575], [8, 9, 165], [8, 10, 185], [8, 11, 225], [8, 12, 160], [8, 13, 70], [8, 14, 615], [8, 15, 485], [8, 16, 665], [9, 10, 30], [9, 11, 85], [9, 12, 240], [9, 13, 225], [9, 14, 780], [9, 15, 650], [9, 16, 830], [10, 11, 55], [10, 12, 265], [10, 13, 245], [10, 14, 790], [10, 15, 670], [10, 16, 850], [11, 12, 320], [11, 13, 290], [11, 14, 810], [11, 15, 710], [11, 16, 890], [12, 13, 115], [12, 14, 670], [12, 15, 460], [12, 16, 640], [13, 14, 585], [13, 15, 425], [13, 16, 605], [14, 15, 325], [14, 16, 330], [15, 16, 180]];
+function iimk(all){return fromLists('m',IIMK_N,all?IIMK_A:IIMK_R)}
+function textbook(){return fromLists('',[['A',140,120],['B',430,90],['C',760,120],['D',230,330],['E',560,320],['F',330,530],['G',760,500]],[[0,1,7],[0,3,5],[1,2,8],[1,3,9],[1,4,7],[2,4,5],[3,4,15],[3,5,6],[4,5,8],[4,6,9],[5,6,11]])}
+function randomGraph(n,seed){const R=rng(seed),N=[];let tries=0;const gap=n>18?95:130;while(N.length<n&&tries<6000){tries++;const x=70+R()*860,y=60+R()*480;if(N.every(p=>Math.hypot(p.x-x,p.y-y)>gap)){const k=N.length;N.push({name:String.fromCharCode(65+k%26)+(k>=26?'2':''),x:Math.round(x),y:Math.round(y)})}}const m=N.length,seen=new Set(),E=[],dist=(a,b)=>Math.hypot(N[a].x-N[b].x,N[a].y-N[b].y),add=(a,b)=>{if(a>b)[a,b]=[b,a];const key=a*m+b;if(a===b||seen.has(key))return;seen.add(key);E.push({u:a,v:b,w:Math.round(dist(a,b))})};for(let i=0;i<m;i++)N.map((p,j)=>[dist(i,j),j]).filter(d=>d[1]!==i).sort((a,b)=>a[0]-b[0]).slice(0,3).forEach(d=>add(i,d[1]));const d=dsu(m);E.forEach(e=>d.u(e.u,e.v));for(;;){let best=null;for(let i=0;i<m;i++)for(let j=i+1;j<m;j++)if(d.f(i)!==d.f(j)){const dd=dist(i,j);if(!best||dd<best[0])best=[dd,i,j]}if(!best)break;add(best[1],best[2]);d.u(best[1],best[2])}return{unit:'m',nodes:N,edges:E}}
+function genBig(n,dense,seed){const R=rng(seed),x=new Float64Array(n),y=new Float64Array(n);for(let i=0;i<n;i++){x[i]=R();y[i]=R()}const d=(i,j)=>Math.hypot(x[i]-x[j],y[i]-y[j]);if(dense){const m=n*(n-1)/2,U=new Int32Array(m),V=new Int32Array(m),W=new Float64Array(m);let k=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){U[k]=i;V[k]=j;W[k]=d(i,j);k++}return{n,m,U,V,W}}const U=[],V=[],W=[],seen=new Set(),add=(i,j)=>{if(i>j)[i,j]=[j,i];const key=i*n+j;if(i===j||seen.has(key))return;seen.add(key);U.push(i);V.push(j);W.push(d(i,j))};for(let i=0;i<n;i++){const best=[];for(let j=0;j<n;j++){if(j===i)continue;const dj=d(i,j);if(best.length<4||dj<best[best.length-1][0]){best.push([dj,j]);best.sort((a,b)=>a[0]-b[0]);if(best.length>4)best.pop()}}best.forEach(b=>add(i,b[1]))}const ord=Array.from({length:n},(_,i)=>i).sort((a,b)=>x[a]-x[b]);for(let k=1;k<n;k++)add(ord[k-1],ord[k]);return{n,m:U.length,U:Int32Array.from(U),V:Int32Array.from(V),W:Float64Array.from(W)}}
+function raceK(B){const t0=performance.now();let ops=0;const idx=Array.from({length:B.m},(_,i)=>i);const tmp=new Array(B.m);for(let w=1;w<B.m;w*=2){for(let lo=0;lo<B.m;lo+=2*w){const mid=Math.min(lo+w,B.m),hi=Math.min(lo+2*w,B.m);let i=lo,j=mid,k=lo;while(i<mid&&j<hi){ops++;tmp[k++]=B.W[idx[j]]<B.W[idx[i]]?idx[j++]:idx[i++]}while(i<mid)tmp[k++]=idx[i++];while(j<hi)tmp[k++]=idx[j++]}for(let q=0;q<B.m;q++)idx[q]=tmp[q]}const p=Int32Array.from({length:B.n},(_,i)=>i),f=x=>{while(p[x]!==x){ops++;p[x]=p[p[x]];x=p[x]}return x};let tot=0,c=0;for(const i of idx){ops++;const a=f(B.U[i]),b=f(B.V[i]);if(a!==b){p[a]=b;tot+=B.W[i];if(++c===B.n-1)break}}return{ops,ms:performance.now()-t0,tot}}
+function raceP(B){const t0=performance.now();let ops=0;const n=B.n,st=new Int32Array(n+1);for(let i=0;i<B.m;i++){st[B.U[i]+1]++;st[B.V[i]+1]++}for(let i=0;i<n;i++)st[i+1]+=st[i];const nb=new Int32Array(2*B.m),nw=new Float64Array(2*B.m),pos=st.slice(0,n);for(let i=0;i<B.m;i++){const a=B.U[i],b=B.V[i];nb[pos[a]]=b;nw[pos[a]++]=B.W[i];nb[pos[b]]=a;nw[pos[b]++]=B.W[i]}const key=new Float64Array(n).fill(Infinity),inT=new Uint8Array(n);key[0]=0;let tot=0;for(let k=0;k<n;k++){let u=-1,bk=Infinity;for(let v=0;v<n;v++){ops++;if(!inT[v]&&key[v]<bk){bk=key[v];u=v}}if(u<0)break;inT[u]=1;tot+=bk;for(let j=st[u];j<st[u+1];j++){ops++;const v=nb[j];if(!inT[v]&&nw[j]<key[v])key[v]=nw[j]}}return{ops,ms:performance.now()-t0,tot}}
+function raceB(B){const t0=performance.now();let ops=0;const n=B.n,p=Int32Array.from({length:n},(_,i)=>i),f=x=>{while(p[x]!==x){ops++;p[x]=p[p[x]];x=p[x]}return x},ch=new Int32Array(n);let comps=n,tot=0;while(comps>1){ch.fill(-1);for(let i=0;i<B.m;i++){ops++;const a=f(B.U[i]),b=f(B.V[i]);if(a===b)continue;const w=B.W[i];if(ch[a]<0||w<B.W[ch[a]]||(w===B.W[ch[a]]&&i<ch[a]))ch[a]=i;if(ch[b]<0||w<B.W[ch[b]]||(w===B.W[ch[b]]&&i<ch[b]))ch[b]=i}let any=false;for(let c=0;c<n;c++){const i=ch[c];if(i<0)continue;const a=f(B.U[i]),b=f(B.V[i]);if(a!==b){p[a]=b;tot+=B.W[i];comps--;any=true}}if(!any)break}return{ops,ms:performance.now()-t0,tot}}
+//ALGO-END
+
+// ---------- display layouts ----------
+// radial layout for reading: [angle in degrees, counter-clockwise from east; distance from CC]
+const RAD_IIMK = {"CC":[0,0],"FD":[0,400],"F-type":[17,500],"C-type":[37,470],"FB-1":[58,250],"CR-A":[78,290],"FB-2":[100,240],"CR-B":[118,320],
+  "FB-3":[140,250],"CR-C":[158,380],"H-C":[197,390],"H-B":[222,390],"H-A":[246,290],"2BHK-D":[274,290],"2BHK-C":[298,370],"Library":[322,250],"Admin":[342,330]};
+const NAMES_IIMK = {"CC":"Computer centre","FB-1":"Faculty block 1","CR-A":"Classroom A","FB-2":"Faculty block 2","CR-B":"Classroom B","FB-3":"Faculty block 3","CR-C":"Classroom C",
+  "Admin":"Admin block","Library":"Library","H-A":"Hostel A","H-B":"Hostel B","H-C":"Hostel C","2BHK-D":"2BHK D","2BHK-C":"2BHK C","C-type":"C-type","FD":"FD-type","F-type":"F-type"};
+
+function towns(){const g=textbook();return{g,key:'towns',unit:'',vb:[0,0,900,620],r:24,fs:24,wfs:19,pos:g.nodes.map(p=>[p.x+20,p.y+20]),lab:g.nodes.map(()=>[0,7,'middle',true]),start:0,
+  note:'The same 7 towns as slide 2 (the game on slide 14 adds junction boxes). Answer: 39.'}}
+function campusNet(){const g=iimk(false),r=25,P=g.nodes.map(p=>{const [a,d]=RAD_IIMK[p.name],t=a*Math.PI/180;return [d*Math.cos(t),-d*Math.sin(t)]});
+  const lab=g.nodes.map(p=>{const [a,d]=RAD_IIMK[p.name];if(!d)return [-r-12,7,'end'];const t=a*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    if(c>0.35)return [c*(r+12),-s*(r+12)+7,'start'];if(c<-0.35)return [c*(r+12),-s*(r+12)+7,'end'];return [0,s>0?-(r+13):r+29,'middle']});
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs)-150,y0=Math.min(...ys)-62,x1=Math.max(...xs)+150,y1=Math.max(...ys)+62;
+  return{g,key:'iimk',unit:'m',vb:[x0,y0,x1-x0,y1-y0],r,fs:22,wfs:18,pos:P,lab,start:0,hub:0,
+  note:'Positions are spread out around the computer centre for reading; lengths are our Google Maps estimate (straight line × 1.3).'}}
+function testNet(kind,seed){const g=randomGraph(kind==='tie'?12:4+(seed%27),seed);if(kind==='tie')g.edges.forEach(e=>e.w=1+(e.w%3));
+  return{g,key:'test',unit:'',vb:[20,20,960,560],r:19,fs:18,wfs:15,pos:g.nodes.map(p=>[p.x,p.y]),lab:g.nodes.map(()=>[0,6,'middle',true]),start:0,
+  note:(kind==='tie'?'Tied-lengths':'Random')+' test network, seed '+seed+': '+g.nodes.length+' points, '+g.edges.length+' links.'}}
+
+// ---------- frames ----------
+const fmt=(net,w)=>(net.unit==='m'?Math.round(w).toLocaleString('en-IN')+' m':String(Math.round(w*100)/100));
+const nm=(net,i)=>{const e=net.g.edges[i];return net.g.nodes[e.u].name+'–'+net.g.nodes[e.v].name};
+function groupsOf(n,acc,E){const d=dsu(n);acc.forEach(i=>d.u(E[i].u,E[i].v));return Array.from({length:n},(_,v)=>d.f(v))}
+function framesFor(net,m){
+  const g=net.g,n=g.nodes.length,E=g.edges,F=[],N=v=>g.nodes[v].name,T=ids=>sum(g,ids);
+  if(m==='k'){
+    const ev=kruskalEvents(g),order=E.map((e,i)=>i).sort((a,b)=>E[a].w-E[b].w||a-b),acc=[],rej=[];
+    F.push({say:`Sort all ${E.length} links from shortest to longest. Then take each one in turn, unless it would close a loop.`,acc:[],rej:[],cur:-1,checked:0,order});
+    ev.forEach((x,k)=>{const e=E[x.e];if(x.ok)acc.push(x.e);else rej.push(x.e);
+      F.push({say:x.ok?`${nm(net,x.e)} (${fmt(net,e.w)}): ${N(e.u)} and ${N(e.v)} are not yet connected, so add it.`:`${nm(net,x.e)} (${fmt(net,e.w)}): ${N(e.u)} and ${N(e.v)} are already connected, so skip it. It would close a loop.`,
+        acc:[...acc],rej:[...rej],cur:x.e,ok:x.ok,checked:k+1,order})});
+    const left=E.length-ev.length;
+    F.push({say:`Done: ${n-1} links, total ${fmt(net,T(acc))}.`+(left?` Kruskal stops at ${n-1} links, so the last ${left===1?'link was':left+' links were'} never checked.`:''),acc:[...acc],rej:[...rej],cur:-1,checked:ev.length,order,done:true});
+  } else if(m==='p'){
+    const ev=primEvents(g,net.start),acc=[],inT=new Array(n).fill(false);inT[net.start]=true;
+    F.push({say:`Start at ${N(net.start)}. Grow one tree: each step, add the cheapest link from the tree to a place not yet in it.`,acc:[],inT:[...inT],cur:-1,fr:[]});
+    ev.forEach((x,k)=>{const e=E[x.e],nw=inT[e.u]?e.v:e.u;
+      F.push({say:`${x.fr.length} link${x.fr.length>1?'s':''} leave the tree. The cheapest is ${nm(net,x.e)} (${fmt(net,e.w)}).`,acc:[...acc],inT:[...inT],cur:x.e,fr:x.fr});
+      acc.push(x.e);inT[nw]=true;
+      F.push({say:`Add it: ${N(nw)} joins the tree.`,acc:[...acc],inT:[...inT],cur:-1,fr:[],last:x.e})});
+    F.push({say:`Done: ${n-1} links, total ${fmt(net,T(acc))}. Same total as Kruskal.`,acc:[...acc],inT:[...inT],cur:-1,fr:[],done:true});
+  } else {
+    const ev=boruvkaEvents(g),acc=[];
+    F.push({say:`Every place starts as its own group: ${n} groups. Each round, every group grabs its cheapest link to another group, all at once.`,acc:[],picks:[],cur:-1});
+    for(let k=0;k<ev.length;k+=2){const p=ev[k],mg=ev[k+1];
+      F.push({say:`Round ${p.round}: each of the ${p.groups} groups picks its cheapest link to another group. ${p.picks.length} different links picked.`,acc:[...acc],picks:p.picks,cur:-1,round:p.round});
+      acc.push(...mg.added);
+      F.push({say:`Add them all at once: ${mg.added.length} links. Groups: ${p.groups} → ${mg.left}.`,acc:[...acc],picks:[],cur:-1,round:p.round,justAdded:mg.added})}
+    F.push({say:`Done in ${ev.length/2} round${ev.length>2?'s':''}: ${n-1} links, total ${fmt(net,T(acc))}. Same total again.`,acc:[...acc],picks:[],cur:-1,done:true});
+  }
+  return F;
+}
+
+// ---------- drawing ----------
+const PAL=['#F6C9B8','#BFD3F7','#C9E7C6','#F7E2A6','#E3C8F0','#BFE6E6','#F2C4DA','#D8D2C2','#C6D0A8','#F5D0A0'];
+const SVGNS='http://www.w3.org/2000/svg';
+function el(t,a,txt){const x=document.createElementNS(SVGNS,t);for(const k in a)x.setAttribute(k,a[k]);if(txt!=null)x.textContent=txt;return x}
+let NET,M='k',FR=[],I=0,timer=null;
+function draw(){
+  const net=NET,g=net.g,E=g.edges,n=g.nodes.length,f=FR[I],svg=document.getElementById('g');
+  svg.setAttribute('viewBox',net.vb.join(' '));svg.innerHTML='';
+  const acc=new Set(f.acc),rej=new Set(f.rej||[]),fr=new Set(f.fr||[]),pk=new Set(f.picks||[]),jA=new Set(f.justAdded||[]);
+  const groups=groupsOf(n,f.acc,E),size={};groups.forEach(r=>size[r]=(size[r]||0)+1);
+  const roots=[...new Set(groups.filter(r=>size[r]>1))],col={};roots.forEach((r,k)=>col[r]=PAL[k%PAL.length]);
+  const L=svg.appendChild(el('g',{})),W=svg.appendChild(el('g',{})),V=svg.appendChild(el('g',{}));
+  E.forEach((e,i)=>{const [x1,y1]=net.pos[e.u],[x2,y2]=net.pos[e.v];let c='#C9C2B2',w=3,da='',op=1;
+    if(acc.has(i)){c='#2148C8';w=jA.has(i)||f.last===i?9:7}
+    if(rej.has(i)){c='#B83A16';w=2.5;da='7 7';op=.55}
+    if(fr.has(i)){c='#E4572E';w=3.5;da='9 6'}
+    if(pk.has(i)){c='#E4572E';w=8}
+    if(f.cur===i){c='#E4572E';w=10;da=''}
+    if(f.cur===i)L.appendChild(el('line',{x1,y1,x2,y2,stroke:'#FFD9CB','stroke-width':22,'stroke-linecap':'round'}));
+    L.appendChild(el('line',{x1,y1,x2,y2,stroke:c,'stroke-width':w,'stroke-dasharray':da,'stroke-linecap':'round',opacity:op}));
+    const tt=net.hub===undefined?0.5:e.u===net.hub?0.6:e.v===net.hub?0.4:0.5,mx=x1+(x2-x1)*tt,my=y1+(y2-y1)*tt,t=fmt(net,e.w).replace(' m',''),bw=t.length*net.wfs*0.62+12,hot=f.cur===i||pk.has(i);
+    W.appendChild(el('rect',{x:mx-bw/2,y:my-net.wfs*0.75,width:bw,height:net.wfs*1.45,rx:6,fill:hot?'#E4572E':acc.has(i)?'#2148C8':'#fff',stroke:hot?'#E4572E':acc.has(i)?'#2148C8':'#B8AF9C','stroke-width':1.5,opacity:rej.has(i)?.6:1}));
+    W.appendChild(el('text',{x:mx,y:my+net.wfs*0.36,'text-anchor':'middle','font-size':net.wfs,'font-weight':700,fill:hot||acc.has(i)?'#fff':rej.has(i)?'#B83A16':'#17181C','font-family':'Segoe UI,Arial,sans-serif'},t));
+    if(rej.has(i))W.appendChild(el('text',{x:mx+bw/2+12,y:my+8,'font-size':net.wfs+6,'font-weight':800,fill:'#B83A16','text-anchor':'middle'},'✗'));});
+  g.nodes.forEach((p,v)=>{const [x,y]=net.pos[v];let fill='#fff',tc='#17181C';
+    if(M==='p'&&f.inT){if(f.inT[v]){fill='#2148C8';tc='#fff'}}else if(size[groups[v]]>1)fill=col[groups[v]];
+    const ring=v===net.start&&M==='p';
+    V.appendChild(el('circle',{cx:x,cy:y,r:net.r,fill,stroke:'#17181C','stroke-width':ring?5:3}));
+    const [dx,dy,anc,inside]=net.lab[v];
+    if(inside)V.appendChild(el('text',{x,y:y+dy+1,'text-anchor':'middle','font-size':net.fs,'font-weight':800,fill:tc,'font-family':'Segoe UI,Arial,sans-serif'},p.name));
+    else{V.appendChild(el('text',{x:x+dx,y:y+dy,'text-anchor':anc,'font-size':net.fs,'font-weight':800,fill:'#17181C',stroke:'#fff','stroke-width':6,'paint-order':'stroke','font-family':'Segoe UI,Arial,sans-serif'},p.name))}});
+  // panel
+  const tot=sum(g,f.acc);
+  document.getElementById('say').textContent=f.say;
+  document.getElementById('stepno').textContent=`STEP ${I} OF ${FR.length-1}`;
+  document.getElementById('s1').textContent=`${f.acc.length} / ${n-1}`;
+  document.getElementById('s2').textContent=fmt(net,tot);
+  const R={k:'Sort every link by length. Take the next shortest unless it closes a loop.',p:`Start at ${g.nodes[net.start].name}. Add the cheapest link from the tree to a new place.`,b:'Every group grabs its cheapest outside link at the same time. Repeat.'};
+  document.getElementById('rule').textContent=R[M];
+  const list=document.getElementById('list');let h='';
+  if(M==='k'){h=`<h4>All ${E.length} links, shortest first (${f.checked} checked)</h4>`;f.order.forEach((i,k)=>{const cls=f.cur===i?'cur '+(f.ok?'ok':'no'):acc.has(i)?'ok':rej.has(i)?'no':'wait';
+      h+=`<div class="row ${cls}" ${f.cur===i?'id="hot"':''}><span>${fmt(net,E[i].w)}</span><span>${nm(net,i)}</span><span>${acc.has(i)?'✓':rej.has(i)?'✗':''}</span></div>`})}
+  else if(M==='p'){if(f.fr&&f.fr.length){h=`<h4>Links leaving the tree, cheapest first</h4>`;[...f.fr].sort((a,b)=>E[a].w-E[b].w||a-b).forEach(i=>{h+=`<div class="row ${f.cur===i?'cur ok':'wait'}"><span>${fmt(net,E[i].w)}</span><span>${nm(net,i)}</span><span>${f.cur===i?'◀':''}</span></div>`})}
+    else{h=`<h4>In the tree (${f.inT.filter(Boolean).length} of ${n})</h4><div style="font-size:18px;line-height:1.5">${g.nodes.filter((p,v)=>f.inT[v]).map(p=>p.name).join(' · ')}</div>`}}
+  else{if(f.picks&&f.picks.length){h=`<h4>Round ${f.round}: links picked by the groups</h4>`;[...f.picks].sort((a,b)=>E[a].w-E[b].w||a-b).forEach(i=>{h+=`<div class="row cur ok"><span>${fmt(net,E[i].w)}</span><span>${nm(net,i)}</span><span></span></div>`})}
+    else{const gs={};groups.forEach((r,v)=>{(gs[r]=gs[r]||[]).push(g.nodes[v].name)});const arr=Object.values(gs);h=`<h4>${arr.length} group${arr.length>1?'s':''}</h4>`+arr.map(a=>`<div style="font-size:17px;margin:3px 0">• ${a.join(', ')}</div>`).join('')}}
+  list.innerHTML=h;const hot=document.getElementById('hot');if(hot)hot.scrollIntoView({block:'nearest'});
+  document.getElementById('back').disabled=I===0;document.getElementById('step').disabled=I===FR.length-1;
+}
+function load(net){NET=net;FR=framesFor(net,M);I=0;stop();
+  const t={k:sum(net.g,FR.length?framesFor(net,'k').at(-1).acc:[]),p:sum(net.g,framesFor(net,'p').at(-1).acc),b:sum(net.g,framesFor(net,'b').at(-1).acc)};
+  document.getElementById('same').innerHTML=`All three: Kruskal <b>${fmt(net,t.k)}</b> · Prim <b>${fmt(net,t.p)}</b> · Borůvka <b>${fmt(net,t.b)}</b>`;
+  document.getElementById('netnote').textContent=net.note;draw()}
+function setM(m){M=m;document.querySelectorAll('.m').forEach(b=>b.classList.toggle('on',b.dataset.m===m));FR=framesFor(NET,M);I=0;stop();draw()}
+function stop(){if(timer){clearInterval(timer);timer=null}document.getElementById('play').textContent='▶ Play'}
+function play(){if(timer){stop();return}if(I===FR.length-1)I=0;document.getElementById('play').textContent='❚❚ Pause';
+  timer=setInterval(()=>{if(I<FR.length-1){I++;draw()}if(I===FR.length-1)stop()},+document.getElementById('speed').value)}
+document.querySelectorAll('.m').forEach(b=>b.onclick=()=>setM(b.dataset.m));
+document.getElementById('step').onclick=()=>{stop();if(I<FR.length-1){I++;draw()}};
+document.getElementById('back').onclick=()=>{stop();if(I>0){I--;draw()}};
+document.getElementById('reset').onclick=()=>{stop();I=0;draw()};
+document.getElementById('play').onclick=play;
+document.getElementById('speed').oninput=()=>{if(timer){stop();play()}};
+function showTab(k){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.net===k));
+  document.getElementById('viewer').style.display=k==='tests'?'none':'block';document.getElementById('tests').style.display=k==='tests'?'block':'none';
+  if(k==='towns')load(towns());if(k==='iimk')load(campusNet())}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.net));
+document.addEventListener('keydown',e=>{if(document.getElementById('viewer').style.display==='none'||/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.key==='ArrowRight'){e.preventDefault();document.getElementById('step').click()}else if(e.key==='ArrowLeft'){e.preventDefault();document.getElementById('back').click()}
+  else if(e.key===' '){e.preventDefault();play()}else if(e.key==='r'||e.key==='R')document.getElementById('reset').click();else if('123'.includes(e.key))setM('kpb'['123'.indexOf(e.key)])});
+
+// ---------- the 304-network check ----------
+function check(g){const n=g.nodes.length,tk=kruskalEvents(g).filter(e=>e.ok).map(e=>e.e),tp=primEvents(g,0).map(e=>e.e),tb=boruvkaEvents(g).filter(e=>e.k==='merge').flatMap(e=>e.added),
+  s=ids=>sum(g,ids),ok=tk.length===n-1&&tp.length===n-1&&tb.length===n-1&&Math.abs(s(tk)-s(tp))<1e-9&&Math.abs(s(tk)-s(tb))<1e-9;return{n,m:g.edges.length,K:s(tk),P:s(tp),B:s(tb),ok}}
+function nets304(){const L=[[0,'sample campus',campus()],[1,'7-town map',textbook()],[2,'IIMK routes',iimk(false)],[3,'IIMK any pair',iimk(true)]];
+  for(let s=1;s<=200;s++)L.push([4,'random seed '+s,randomGraph(4+(s%27),s)]);
+  for(let s=1;s<=100;s++){const g=randomGraph(12,s);g.edges.forEach(e=>e.w=1+(e.w%3));L.push([5,'tied seed '+s,g])}return L}
+document.getElementById('runall').onclick=async()=>{const L=nets304(),cnt=[0,0,0,0,0,0],ok=[0,0,0,0,0,0],log=[];let bad=0;
+  document.getElementById('verdict').textContent='Running…';
+  for(let k=0;k<L.length;k++){const [gi,name,g]=L[k],r=check(g);cnt[gi]++;if(r.ok)ok[gi]++;else bad++;
+    log.push(`${String(k+1).padStart(3)}  ${name.padEnd(18)} ${String(r.n).padStart(2)} points ${String(r.m).padStart(3)} links   Kruskal ${r.K}   Prim ${r.P}   Borůvka ${r.B}   ${r.ok?'same':'DIFFERENT'}`);
+    if(k%40===39)await new Promise(z=>setTimeout(z,0))}
+  for(let i=0;i<6;i++)document.getElementById('r'+i).textContent=`${ok[i]} of ${cnt[i]}`;
+  document.getElementById('verdict').textContent=bad?`${bad} network(s) disagree`:`${L.length} of ${L.length} networks: all three gave the same total.`;
+  document.getElementById('log').textContent=log.join('\n')};
+document.getElementById('kind').onchange=()=>{document.getElementById('seed').max=document.getElementById('kind').value==='tie'?100:200};
+document.getElementById('open').onclick=()=>{const kind=document.getElementById('kind').value,mx=kind==='tie'?100:200,s=Math.max(1,Math.min(mx,Math.round(+document.getElementById('seed').value||1)));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));document.getElementById('viewer').style.display='block';document.getElementById('tests').style.display='none';load(testNet(kind,s))};
+function race(dense){const n=dense?1000:500,B=genBig(n,dense,4242),R=[['Kruskal',raceK(B)],['Prim (array)',raceP(B)],['Borůvka',raceB(B)]],mx=Math.max(...R.map(r=>r[1].ops));
+  const same=R.every(r=>Math.abs(r[1].tot-R[0][1].tot)<1e-6);
+  document.getElementById('race').innerHTML=`<table class="t"><tr><th>${dense?'Dense':'Sparse'}: ${n.toLocaleString('en-IN')} points, ${B.m.toLocaleString('en-IN')} links</th><th class="r">Steps</th><th style="width:45%"></th><th class="r">Total length</th></tr>`+
+    R.map(([l,r])=>`<tr><td><b>${l}</b></td><td class="r"><b>${r.ops.toLocaleString('en-IN')}</b></td><td><div class="barbox"><div class="bar" style="width:${Math.max(1,r.ops/mx*100)}%"></div></div></td><td class="r">${r.tot.toFixed(4)}</td></tr>`).join('')+
+    `</table><p><b>${same?'Same total from all three.':'Totals differ!'}</b> ${dense?`Here Kruskal does ${(R[0][1].ops/R[1][1].ops).toFixed(1)}× Prim’s steps: sorting 4,99,500 links costs more than scanning 1,000 points.`:`Here Prim does ${(R[1][1].ops/R[0][1].ops).toFixed(0)}× Kruskal’s steps: the array version rescans every point even though each has few links.`}</p>`}
+document.getElementById('raceS').onclick=()=>race(false);document.getElementById('raceD').onclick=()=>race(true);
+showTab('towns');
+</script>
+</body>
+</html>
